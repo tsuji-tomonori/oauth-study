@@ -1,0 +1,36 @@
+# Local outputs and TTS cache
+/build/
+/dist/
+/cache/
+/tmp/
+/preview/
+*.mp4
+*.m4v
+*.mkv
+*.webm
+*.mov
+*.avi
+*.mpeg
+*.mpg
+*.m2ts
+*.gif
+*.wav
+*.flac
+*.aac
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.pcm
+
+# Dependencies, editor settings and local configuration
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
