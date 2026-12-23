@@ -1,0 +1,108 @@
+# パン屋で学ぶ OAuth 2.0
+
+家計簿アプリに注文履歴の読み取りを許可すると、パンの追加注文もできるのでしょうか。
+
+パン屋の会員、集計ロボ、店舗の従業員を例に、誰がどの操作を許可するのかを追う勉強会用の教材です。固定カメラ・作画改訂版の絵と図解を使い、全16章を一人のナレーションで進めます。
+
+[台本を読む](script/narration.txt)　·　[絵コンテを見る](script/storyboard.json)　·　[音声を作る](tools/voicevox.py)　·　[動画を作る](tools/build.py)
+
+## まず冒頭だけ試す
+
+音声には Python 3.10 以降と、四国めたんを使える [VOICEVOX](https://voicevox.hiroshiba.jp/product/shikoku_metan/) が必要です。Python の追加パッケージはありません。VOICEVOX を起動してから、リポジトリのルートで実行します。
+
+```sh
+python tools/voicevox.py --chapter 1 --limit 3
+python tools/build.py --chapter 1 --limit 3 --audio-only
+```
+
+`build/ch01-first3/narration.wav` で冒頭の3文を確認できます。`python` がない環境では、同じバージョンの `python3` または `py` を使ってください。
+
+映像も確認するには、次の環境を用意します。
+
+- Node.js 20 以降と npm
+- H.264（libx264）と AAC を使える FFmpeg。`ffmpeg -version` が実行できる状態にします。
+- 日本語フォント。制作時は Noto Sans CJK JP を使用しました。Noto Sans JP、游ゴシック、メイリオ、ヒラギノ角ゴシックにも対応しています。
+
+```sh
+npm ci
+python tools/build.py --chapter 1 --limit 3
+```
+
+`dist/oauth-study-ch01-first3.mp4` に字幕付きの映像ができます。音声生成と映像生成で同じ範囲を指定してください。
+
+## 全章を作る
+
+```sh
+python tools/voicevox.py
+python tools/build.py
+```
+
+音声は**四国めたん（ノーマル）**です。スタイル ID は起動中のエンジンから取得します。各文の長さを測り、作画、図解、字幕、シークバー、章の開始位置を24 fpsのフレーム境界にそろえます。元動画の音声や映像ファイルを用意する必要はありません。
+
+| 出力先 | 内容 |
+| --- | --- |
+| `dist/oauth-study.mp4` | 1280 × 720、24 fps、H.264、AAC、字幕とチャプター付き |
+| `build/voice/` | 台本の ID ごとのモノラル WAV と合成設定 |
+| `build/all/narration.wav` | 章間の間を含む全編のナレーション |
+| `build/all/subtitles.srt` | 読み仮名に変換する前の字幕 |
+| `build/all/chapters.txt` | FFmpeg 用のチャプター情報 |
+| `build/all/timeline.json` | 各カットの開始フレームと長さ |
+
+音声だけをまとめる場合は、合成後に `python tools/build.py --audio-only` を使います。`--chapter 9` のように章を指定すると、出力先は `build/ch09/` と `dist/oauth-study-ch09.mp4` に分かれます。生成物は `.gitignore` で除外しています。
+
+## 台本や読み方を調整する
+
+1. [台本](script/narration.txt) の行頭の ID を残して、本文を編集します。ID と章見出しは読み上げません。
+2. 略語や助数詞の読みを [読み替え辞書](script/readings.json) で調整します。長い語を優先し、読み上げにだけ反映します。
+3. `python tools/voicevox.py --dry-run --chapter 9` でエンジンに接続せずに読みを確認します。
+4. `python tools/voicevox.py` を再実行し、`python tools/build.py` で書き出します。
+
+同じ読み・話速・スタイル・エンジンバージョンの音声を再利用します。話速は `--speed 0.95` のように指定できます。VOICEVOX 側の辞書を変更した場合は `--force` で再合成してください。既定の接続先は `http://127.0.0.1:50021` です。別のローカルエンジンには `--url` または `VOICEVOX_URL` で接続できます。指定した接続先に読み上げ用の本文が送られます。
+
+## 図解と作画を調整する
+
+[絵コンテ](script/storyboard.json) のキーは台本の ID と一致します。1文に複数のカットを割り当てると、音声の長さに応じて順番に描画します。文を増減する場合は、章内の ID を台本と絵コンテの両方で連番にします。
+
+| 種類 | 表示するもの |
+| --- | --- |
+| `panel`、`acting` | 固定カメラの1コマ、または受け渡しなどの連続作画 |
+| `flow`、`strip`、`dip` | 要求と応答、段階的な図解、二つの項目の比較 |
+| `folio`、`twin` | 作画と説明、または2枚の作画 |
+| `displayPhone`、`laptop` | 端末上の許可画面、注文情報や判定結果 |
+| `booking`、`paintDiagram`、`stepDiagram` | 会員番号の例、絵の具による鍵共有、歩数による署名の説明 |
+
+[作画素材](assets/) は静止画の WebP です。作画シートは左上、右上、左下、右下の順に 0〜3 を割り当てています。例えば `shop0` は `shop.webp` の左上です。未使用のコマは透明です。アイコンは `cast`、`tokens`、`links` の3シートにまとめています。描画と字幕の配置は [draw.cjs](src/draw.cjs)、書き出しは [render.cjs](src/render.cjs) が担当します。
+
+## 音声なしで確認する
+
+```sh
+python -m unittest discover -s tests -v
+python tools/build.py --check
+python tools/build.py --preview --chapter 9
+```
+
+テストではローカルの模擬サーバーを使い、話者選択、合成リクエスト、キャッシュ、音声と映像の長さを確認します。`--check` と `--preview` には `npm ci` と日本語フォントが必要です。`build/preview/ch09/` に各カットの最終状態が JPEG で並びます。プレビューの時刻は仮の値です。フォントを指定する場合は、環境変数 `OAUTH_FONT` に日本語フォントファイルのパスを設定します。
+
+## 章構成
+
+| 章 | 勉強会で扱う問い |
+| --- | --- |
+| 01〜02 | 会員番号で注文した人を特定できるか |
+| 03〜04 | TLS は通信内容と再送をどう扱うか |
+| 05〜07 | 集計ロボにどの権限を与えるか。OAuth 2.0 と Client Credentials |
+| 08〜09 | 家計簿アプリに履歴の読み取りを委任するには。認可コードと PKCE |
+| 10〜12 | 店長が他店の注文を読めるか。RBAC、ABAC、OIDC、SAML |
+| 13〜15 | トークンと署名をどう確認するか。DPoP と Ed25519 |
+| 16 | 読み取りを許したアプリから追加注文できるか |
+
+絵の具と歩数は概念を説明するためのたとえです。実際のプロトコルや暗号処理は以下の仕様を参照してください。
+
+- [OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749.html)、[Bearer](https://www.rfc-editor.org/rfc/rfc6750.html)、[PKCE](https://www.rfc-editor.org/rfc/rfc7636.html)、[OAuth 2.0 Security BCP](https://www.rfc-editor.org/rfc/rfc9700.html)
+- [TLS 1.3](https://www.rfc-editor.org/rfc/rfc9846.html)、[DPoP](https://www.rfc-editor.org/rfc/rfc9449.html)、[EdDSA](https://www.rfc-editor.org/rfc/rfc8032.html)
+- [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)、[SAML 2.0 Core](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)
+
+## 音声クレジット
+
+**VOICEVOX:四国めたん**
+
+生成動画の冒頭と末尾にクレジットを表示します。音声を単独で使用する際も、[VOICEVOX 利用規約](https://voicevox.hiroshiba.jp/term/) と [四国めたんの公式ページ](https://voicevox.hiroshiba.jp/product/shikoku_metan/) から利用条件を確認してください。[VOICEVOX Engine](https://github.com/VOICEVOX/voicevox_engine) と音声モデルは各自の環境で起動します。
