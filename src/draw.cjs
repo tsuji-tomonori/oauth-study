@@ -239,7 +239,7 @@ function twin(A,B,textA,textB,bottom='') {
   }
 }
 
-const reversed=new Set(['night2'])
+const reversed=new Set(['night2', 'robot0'])
 
 function filmStill(n,x,y,w,h,fx,fy) {
 
@@ -465,7 +465,102 @@ function acting(name, fy, keys) {
   panel(name + current, fy);
 }
 
+// 左にパンの看板、右に箱の看板。説明の途中で左右を入れ替えない。
+const counters = require('./counters.json');
+const pairRoles = ['orders', 'inventory'];
+
+function counterPair(focus, orderText, inventoryText) {
+  if (focus !== 'both' && !pairRoles.includes(focus)) throw Error('窓口の指定を確認してください');
+  fill(0, 0, W, H, '#fff8eb');
+  // 上端を固定し、両方の看板を章タイトルの下に収める。
+  pic('robot2', 0, 78, W, 529, 0.5, 0);
+  pairRoles.forEach((role, i) => {
+    const active = focus === 'both' || focus === role;
+    const { label, color } = counters[role];
+    const x = i ? 1000 : 280;
+    if (!active) {
+      // 中央のロボを隠さず、反対側の窓口だけを一段暗くする。
+      const gradient = c.createLinearGradient(i ? W : 0, 0, 640, 0);
+      gradient.addColorStop(0, '#26233382');
+      gradient.addColorStop(0.55, '#26233382');
+      gradient.addColorStop(0.84, '#26233300');
+      fill(i * 640, 78, 640, 529, gradient);
+    }
+    const text = i ? inventoryText : orderText;
+    const y = active && text ? 434 : 500;
+    const tone = active ? color : '#555361';
+    R(x - 210, y, 420, 68, 21, tone, '#fffaf2', 2);
+    tx(label, x, y + 34, 32, '#ffffff', 388);
+    if (active && text) {
+      R(x - 201, y + 74, 402, 59, 19, '#fffcf4fa');
+      tx(text, x, y + 104, 28, color, 376);
+    }
+  });
+}
+
+// 発券動作の元シートにはパンの絵がある。看板内だけに受付の鍵を重ねる。
+// 座標は各コマの左上（余白の5pxを含む）から。4コマとも看板は固定。
+function authorizationSign(x, y, w, h) {
+  c.save();
+  c.translate(x, y);
+  c.scale(w / 826, h / 460.5);
+  c.translate(-5, -5);
+  c.beginPath();
+  c.moveTo(484, 109);
+  c.quadraticCurveTo(498, 63, 565, 58);
+  c.quadraticCurveTo(620, 58, 616, 111);
+  c.quadraticCurveTo(577, 129, 507, 137);
+  c.quadraticCurveTo(483, 137, 484, 109);
+  c.closePath();
+  c.fillStyle = '#ffe4bf';
+  c.fill();
+  // robot0 の錠前。ロボが画面左に立つカメラに合わせて反転する。
+  c.translate(554, 98);
+  c.scale(-1, 1);
+  c.beginPath();
+  c.roundRect(-27, -36, 54, 72, 15);
+  c.clip();
+  c.drawImage(art.robot, 306, 63, 55, 72, -27.5, -36, 55, 72);
+  c.restore();
+}
+
+function counter(role, stage, symbol, value, detail) {
+  const entry = counters[role];
+  const frames = entry?.[stage];
+  if (!Array.isArray(frames)) throw Error('窓口と動作の組み合わせが不正です ' + role + '/' + stage);
+  const returning = ['result', 'issue', 'reply'].includes(stage);
+  const index = min(frames.length - 1, floor(elapsed / 0.36));
+  const { color, light, label, short } = entry;
+  fill(0, 0, W, H, '#fff9ee');
+  const x = 34, y = 127, w = 730, h = 407;
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, 22);
+  c.clip();
+  pic(frames[index], x, y, w, h);
+  if (role === 'authorization' && stage === 'issue') authorizationSign(x, y, w, h);
+  c.restore();
+  R(x, y, w, h, 22, null, '#b799793e', 2);
+
+  // 受け渡しの間は同じ場所に窓口名を表示し、矢印は返答時だけ反転する。
+  const mid = 1015;
+  R(mid - 222, 105, 444, 460, 24, '#fffefb', '#dfd5c5', 2);
+  R(mid - 206, 121, 412, 68, 16, color);
+  tx(label, mid, 156, 34, '#fffefa', 385);
+  tx('集計ロボ', mid - 132, 237, 24, ink, 121);
+  tx(short, mid + 132, 237, 24, ink, 130);
+  const [a, b] = returning ? [mid + 55, mid - 55] : [mid - 55, mid + 55];
+  arr(a, 237, b, color);
+  movingArrow(a, b, 237, color);
+  icon(symbol, mid, 342, 138);
+  tx(value, mid, 446, 39, color, 398);
+  R(mid - 201, 488, 402, 56, 18, light);
+  tx(detail, mid, 517, 25, color, 382);
+}
+
+
 const draw = {
+  counterPair, counter,
   panel, acting, strip, dip, flow, twin, folio, booking,
   paintDiagram, stepDiagram, displayPhone, laptop
 };

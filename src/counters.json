@@ -1,0 +1,30 @@
+{
+  "orders": {
+    "label": "注文の窓口",
+    "short": "注文 API",
+    "color": "#955029",
+    "light": "#ffeed5",
+    "direct": ["giveid0", "giveid1", "giveid2", "giveid3"],
+    "result": ["workbot1"],
+    "present": ["workbot3"],
+    "reply": ["workbot3"]
+  },
+  "inventory": {
+    "label": "在庫の窓口",
+    "short": "在庫 API",
+    "color": "#226e69",
+    "light": "#dff3eb",
+    "direct": ["slip1"],
+    "result": ["slip1"],
+    "present": ["slip3"],
+    "reply": ["slip3"]
+  },
+  "authorization": {
+    "label": "認可サーバー",
+    "short": "受付",
+    "color": "#634e85",
+    "light": "#f0e9fa",
+    "apply": ["robot0"],
+    "issue": ["getstub0", "getstub1", "getstub2", "getstub3"]
+  }
+}

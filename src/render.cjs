@@ -7,7 +7,7 @@ const { setImmediate: tick } = require('node:timers/promises');
 const { prepare, frameAt } = require('./draw.cjs');
 
 // 端末上の表示や図解は冒頭の数秒だけ動く。残りは字幕と進捗を保つ。
-const durations = { strip: 12, dip: 12, flow: 32, displayPhone: 22, laptop: 17, stepDiagram: 40 };
+const durations = { counter: 32, strip: 12, dip: 12, flow: 32, displayPhone: 22, laptop: 17, stepDiagram: 40 };
 
 async function writeVideo(cut, total) {
   let pixels;
@@ -26,6 +26,9 @@ async function writeVideo(cut, total) {
 
 function check(cut, total) {
   const offsets = new Set([0, Math.floor(cut.frames / 2), cut.frames - 1]);
+  if (cut.op[0] === 'counter') {
+    for (let i = 1; i < Math.min(33, cut.frames); i += 4) offsets.add(i);
+  }
   if (cut.op[0] === 'acting') {
     for (const [ratio] of cut.op[3]) offsets.add(Math.ceil(ratio * (cut.frames - 1)));
   }
