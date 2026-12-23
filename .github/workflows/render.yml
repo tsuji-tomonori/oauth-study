@@ -1,0 +1,129 @@
+name: OAuth 勉強会動画の生成
+run-name: "動画生成 / ${{ inputs.chapter || '窓口シーンの動作確認' }} / ${{ github.run_number }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      chapter:
+        description: "生成範囲（all は全編、06-07 は窓口とトークンの2章）"
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - '06-07'
+          - '01'
+          - '02'
+          - '03'
+          - '04'
+          - '05'
+          - '06'
+          - '07'
+          - '08'
+          - '09'
+          - '10'
+          - '11'
+          - '12'
+          - '13'
+          - '14'
+          - '15'
+          - '16'
+      speed:
+        description: "四国めたんの話速（0.5～2.0）"
+        required: true
+        type: string
+        default: '1.0'
+  # 絵コンテ変更時は窓口の場面を実際に合成・描画し、ランナー内で検査する。
+  push:
+    branches: [main]
+    paths:
+      - 'script/storyboard.json'
+      - 'src/counters.json'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      VOICEVOX_URL: http://127.0.0.1:50021
+      CHAPTER: ${{ inputs.chapter || '06-07' }}
+      SPEED: ${{ inputs.speed || '1.0' }}
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: FFmpeg・日本語フォント・描画ライブラリを準備
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+          npm ci --no-audit --no-fund
+      - name: 台本・音声処理・全カットを検査
+        run: |
+          python -m unittest discover -s tests -v
+          python tools/build.py --check
+      - name: VOICEVOX Engine を起動して四国めたんを確認
+        run: |
+          docker run -d --name voicevox -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
+          for attempt in {1..90}; do
+            if curl -fs --max-time 5 "$VOICEVOX_URL/speakers" -o "$RUNNER_TEMP/speakers.json"; then
+              python -c 'import sys, json; assert any(s["name"] == "四国めたん" and any(t["name"] == "ノーマル" for t in s["styles"]) for s in json.load(open(sys.argv[1])))' "$RUNNER_TEMP/speakers.json"
+              exit 0
+            fi
+            if [[ "$(docker inspect -f '{{.State.Running}}' voicevox)" != true ]]; then break; fi
+            sleep 2
+          done
+          echo "::error::VOICEVOX が起動しませんでした"
+          exit 1
+      - name: 音声・字幕・映像を生成して再生時間と章の位置を検査
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$CHAPTER" in
+            all) parts=(all) ;;
+            06-07) parts=(06 07) ;;
+            0[1-9]|1[0-6]) parts=("$CHAPTER") ;;
+            *) echo "::error::生成範囲を確認してください"; exit 1 ;;
+          esac
+          mkdir -p deliver
+          for part in "${parts[@]}"; do
+            args=()
+            name=oauth-study
+            folder=all
+            if [[ "$part" != all ]]; then
+              args+=(--chapter "$part")
+              folder="ch$part"
+              name="oauth-study-$folder"
+            fi
+            python tools/voicevox.py "${args[@]}" --speed="$SPEED"
+            python tools/build.py "${args[@]}"
+            python tools/check_video.py "dist/$name.mp4" "build/$folder"
+            cp "dist/$name.mp4" "deliver/$name.mp4"
+            cp "build/$folder/subtitles.srt" "deliver/$name.srt"
+            cp "build/$folder/chapters.txt" "deliver/$name-chapters.txt"
+          done
+          echo "VOICEVOX:四国めたん" > deliver/credit.txt
+      - name: 動画と字幕を Artifacts に保存
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: oauth-study-${{ env.CHAPTER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deliver/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: エンジンを停止
+        if: always()
+        run: |
+          if [[ "${{ job.status }}" != success ]]; then docker logs --tail 60 voicevox 2>&1 || true; fi
+          docker rm -f voicevox >/dev/null 2>&1 || true
