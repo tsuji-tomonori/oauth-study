@@ -1,0 +1,15 @@
+{
+  "name": "oauth-study",
+  "private": true,
+  "description": "パン屋の注文で学ぶ OAuth 2.0",
+  "scripts": {
+    "check": "python tools/build.py --check",
+    "preview": "python tools/build.py --preview"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  }
+}
