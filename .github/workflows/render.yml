@@ -48,6 +48,9 @@ permissions:
 
 jobs:
   render:
+    outputs:
+      artifact_id: ${{ steps.video.outputs.artifact-id }}
+      chapter: ${{ steps.scope.outputs.chapter }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -121,7 +124,11 @@ jobs:
             cp "build/$folder/chapters.txt" "deliver/$name-chapters.txt"
           done
           printf '%s\n' 'VOICEVOX:四国めたん' 'BGM・効果音・環境音: OpenAI Sound' > deliver/credit.txt
+      - name: 公開用の生成範囲を記録
+        id: scope
+        run: echo "chapter=$CHAPTER" >> "$GITHUB_OUTPUT"
       - name: 動画と字幕を Artifacts に保存
+        id: video
         if: github.event_name == 'workflow_dispatch' || env.CHAPTER == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -135,3 +142,103 @@ jobs:
         run: |
           if [[ "${{ job.status }}" != success ]]; then docker logs --tail 60 voicevox 2>&1 || true; fi
           docker rm -f voicevox >/dev/null 2>&1 || true
+
+  release:
+    name: 検査済みの動画 ZIP を公開
+    needs: render
+    if: github.ref == 'refs/heads/main' && needs.render.outputs.artifact_id != '' && (needs.render.outputs.chapter == 'all' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      CHAPTER: ${{ needs.render.outputs.chapter }}
+      ARTIFACT_ID: ${{ needs.render.outputs.artifact_id }}
+    steps:
+      - name: 今回の生成物を取得して ZIP の中身を検査
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$CHAPTER" in
+            all) name=oauth-study.zip; label=全16章; latest=true ;;
+            06-07) name=oauth-study-ch06-07.zip; label=第6・7章; latest=false ;;
+            0[1-9]|1[0-6]) name="oauth-study-ch$CHAPTER.zip"; label="第${CHAPTER}章"; latest=false ;;
+            *) exit 1 ;;
+          esac
+          tag="video-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          api="repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+          gh api "$api" > metadata.json
+          jq -e --arg id "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
+            '(.workflow_run.id | tostring) == $id and .workflow_run.head_sha == $commit and .expired == false' metadata.json
+          gh api "$api/zip" > "$name"
+          digest=$(jq -er '.digest | select(startswith("sha256:")) | split(":")[1]' metadata.json)
+          echo "$digest  $name" | sha256sum --check -
+          python3 - "$name" <<'PY'
+          import os, sys, zipfile
+          chapter = os.environ["CHAPTER"]
+          files = {"credit.txt"}
+          for part in chapter.split("-"):
+              base = "oauth-study" if part == "all" else "oauth-study-ch" + part
+              files.update(base + suffix for suffix in (".mp4", ".srt", "-chapters.txt", "-audio.txt"))
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              if sorted(archive.namelist()) != sorted(files) or archive.testzip():
+                  raise SystemExit("ZIP の内容が生成範囲と一致しません")
+              for item in archive.infolist():
+                  if item.file_size == 0:
+                      raise SystemExit(f"空のファイルです {item.filename}")
+                  if item.filename.endswith(".mp4"):
+                      with archive.open(item) as video:
+                          if video.read(12)[4:8] != b"ftyp":
+                              raise SystemExit(f"MP4 ではありません {item.filename}")
+                      print(item.filename, item.file_size)
+          PY
+          {
+            echo "NAME=$name"
+            echo "LABEL=$label"
+            echo "TAG=$tag"
+            echo "LATEST=$latest"
+            echo "DIGEST=$digest"
+          } >> "$GITHUB_ENV"
+
+      - name: GitHub Releases に動画 ZIP を添付
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
+          {
+            echo "## パン屋で学ぶ OAuth 2.0 （$LABEL）"
+            echo
+            echo "**[動画と字幕の ZIP をダウンロード]($link)**"
+            echo
+            echo "ZIP を展開し、中の MP4 を再生してください。GitHub へのログインは不要です。"
+            echo "字幕（SRT）、章情報、音声の検査結果、クレジットを同梱しています。"
+            echo
+            echo "音声　VOICEVOX:四国めたん"
+            echo
+            echo "BGM・効果音・環境音　OpenAI Sound"
+            echo
+            echo "SHA-256　`$DIGEST`"
+          } > notes.md
+          gh release create "$TAG" "$NAME" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "パン屋で学ぶ OAuth 2.0（$LABEL） #$GITHUB_RUN_NUMBER" \
+            --notes-file notes.md --latest="$LATEST"
+
+      - name: 未ログインでダウンロードし、公開前の ZIP と照合
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
+          curl -q -fsSL --retry 5 --retry-all-errors --retry-delay 4 -o public.zip "$url"
+          echo "$DIGEST  public.zip" | sha256sum --check -
+          echo "[$LABEL の動画 ZIP]($url) を認証なしで取得し、SHA-256 の一致を確認しました。" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$LATEST" == true ]]; then
+            stable="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/$NAME"
+            curl -q -fsSL --retry 5 --retry-all-errors --retry-delay 4 -o latest.zip "$stable"
+            echo "$DIGEST  latest.zip" | sha256sum --check -
+            echo "[全編の最新版]($stable)" >> "$GITHUB_STEP_SUMMARY"
+          fi
