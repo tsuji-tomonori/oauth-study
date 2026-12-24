@@ -524,6 +524,26 @@ function authorizationSign(x, y, w, h) {
   c.restore();
 }
 
+// 並んだ二つの窓口と同じ絵を見出しにも表示する。
+// robot2 の全景を描く counterPair と同じ座標系で看板を切り出す。
+function counterHeading(role, label, mid) {
+  if (role === 'authorization') {
+    tx(label, mid, 156, 34, '#fffefa', 385);
+    return;
+  }
+  const x = mid - 90, y = 155;
+  const signX = role === 'orders' ? 302 : 974;
+  c.save();
+  c.translate(x, y);
+  c.scale(0.33, 0.33);
+  c.beginPath();
+  c.roundRect(-110, -72, 220, 144, 28);
+  c.clip();
+  pic('robot2', -signX, 78 - 169, W, 529, 0.5, 0);
+  c.restore();
+  tx(label, mid + 46, 156, 34, '#fffefa', 270);
+}
+
 function counter(role, stage, symbol, value, detail) {
   const entry = counters[role];
   const frames = entry?.[stage];
@@ -546,7 +566,7 @@ function counter(role, stage, symbol, value, detail) {
   const mid = 1015;
   R(mid - 222, 105, 444, 460, 24, '#fffefb', '#dfd5c5', 2);
   R(mid - 206, 121, 412, 68, 16, color);
-  tx(label, mid, 156, 34, '#fffefa', 385);
+  counterHeading(role, label, mid);
   tx('集計ロボ', mid - 132, 237, 24, ink, 121);
   tx(short, mid + 132, 237, 24, ink, 130);
   const [a, b] = returning ? [mid + 55, mid - 55] : [mid - 55, mid + 55];
@@ -602,11 +622,15 @@ function splitCaption(text) {
 
 function hud(cut, frame, total) {
   font(23);
-  const titleWidth = min(570, c.measureText(cut.title).width + 8);
+  // 初めの比較例と、実際の TLS 1.3 の鍵共有を見出しでも区別する。
+  const heading = cut.chapter === 3 && cut.number <= 8
+    ? (cut.number >= 5 ? '比較例　公開鍵で鍵を送る' : '通信を守る暗号化')
+    : cut.title;
+  const titleWidth = min(570, c.measureText(heading).width + 8);
   const width = titleWidth + 173;
   R(23, 18, width, 47, 16, '#fffbf2f7', '#8979706a', 1.75);
   icon('pan', 53, 41, 33);
-  tx(cut.title, 81, 42, 23, ink, titleWidth, 'bold', null, 1, 'left');
+  tx(heading, 81, 42, 23, ink, titleWidth, 'bold', null, 1, 'left');
   L(width - 75, 29, width - 75, 54, '#c1cfc6', 1.8);
   tx(cut.number + ' / ' + cut.count, width - 27, 41, 19, '#38756e', 76);
   const group = groups[chapter];

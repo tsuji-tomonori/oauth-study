@@ -27,6 +27,22 @@ class StudyTests(unittest.TestCase):
         for line in self.lines:
             self.assertNotRegex(line.speech, "[A-Za-z]", line.key)
 
+    def test_technical_readings(self):
+        by_id = {row.key: row for row in self.lines}
+        for key, original, spoken in [
+            ("03-21", "公開値", "コウカイチ"),
+            ("04-07", "変わる値", "変わるアタイ"),
+            ("04-08", "同じ値", "同じアタイ"),
+            ("04-09", "8番", "ハチバン"),
+            ("04-10", "8番の値", "ハチバンのアタイ"),
+            ("06-22", "36斤", "サンジュウロッキン"),
+            ("06-25", "8斤", "ハッキン"),
+            ("15-06", "ハッシュ値", "ハッシュチ"),
+            ("15-06", "含まれる値", "含まれるアタイ"),
+        ]:
+            self.assertIn(original, by_id[key].text)
+            self.assertIn(spoken, by_id[key].speech)
+
     def test_art(self):
         used = {"tokens", "links", "cast"}
         for line in self.lines:

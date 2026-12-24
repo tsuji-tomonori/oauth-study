@@ -36,7 +36,10 @@ on:
   # この書き出し専用ブランチでのみ、全編を生成して成果物に保存する。
   push:
     branches: ['render/full-20261224']
-    paths: ['.github/workflows/render.yml']
+    paths:
+      - '.github/workflows/render.yml'
+      - 'script/readings.json'
+      - 'src/draw.cjs'
 
 permissions:
   contents: read
