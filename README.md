@@ -8,7 +8,7 @@
 
 ## GitHub Actions で動画を生成する
 
-PC に制作環境を用意しなくても、GitHub 上で四国めたんのナレーションと字幕付き動画を生成できます。
+PC に制作環境を用意しなくても、GitHub 上で四国めたんのナレーション、章ごとの BGM、効果音、強調字幕付きの動画を生成できます。
 
 1. [OAuth 勉強会動画の生成](https://github.com/tsuji-tomonori/oauth-study/actions/workflows/render.yml) を開き、**Run workflow** を選びます。
 2. ブランチは `main` を選び、生成範囲と話速を指定します。標準の話速は `1.0` です。
@@ -20,9 +20,24 @@ PC に制作環境を用意しなくても、GitHub 上で四国めたんのナ�
 | `06-07` | 注文・在庫・認可サーバーを確認できる第6章と第7章の MP4 を各1本 |
 | `01` 〜 `16` | 指定した章だけの MP4 |
 
-保存期間は7日間です。ZIP には MP4、字幕（SRT）、章情報、音声クレジットが入ります。動画や生成音声を Git に追加する処理はありません。実行にはリポジトリへの書き込み権限が必要です。
+保存期間は7日間です。ZIP には MP4、字幕（SRT）、章情報、音声クレジットが入ります。書き出した動画とナレーションは Git に追加しません。BGM・効果音・店内音は [studio/cues](studio/cues) に収録しています。実行にはリポジトリへの書き込み権限が必要です。
 
-ワークフローはランナー内で VOICEVOX Engine を起動します。トークンや API キーの設定は不要です。全カットを検査した上で、書き出した動画のフレーム数、再生時間、章位置、字幕を [タイムラインと照合](tools/check_video.py) します。`main` の絵コンテまたは窓口の作画設定が変わったときにも第6章と第7章を自動検査します。成果物の保存は手動実行時のみです。
+ワークフローはランナー内で VOICEVOX Engine を起動します。トークンや API キーの設定は不要です。全カットを検査した上で、書き出した動画のフレーム数、再生時間、章位置、字幕を [タイムラインと照合](tools/check_video.py) します。`main` の絵コンテまたは窓口の作画設定が変わったときにも第6章と第7章を自動検査します。音響や強調字幕の変更は、コミットメッセージに `[render-all]` を含めて `main` にプッシュすると全編を生成できます。全編の自動生成と手動実行では完成版を7日間保存します。
+
+## 音響と字幕の仕上げ
+
+[音と字幕の編集手順](studio/README.md)　·　[章ごとの演出](studio/CUE-SHEET.md)
+
+GitHub Actions は、音声の実測値から作ったタイムラインに沿って、章ごとの音楽、発券音、許可画面のタップ音などを配置します。用語を定義する文では伴奏を下げ、かぎ括弧・緑色・下線を加えます。字幕の強調は映像に焼き込み、SRT は検索しやすい元の文のままです。
+
+ローカルで同じ仕上げを行うには、通常の全章生成後に次を実行します。
+
+```sh
+python -m pip install -r studio/requirements.txt
+python studio/finish.py dist/oauth-study.mp4 dist/oauth-study-sound.mp4 --timeline build/all/timeline.json
+python tools/check_video.py dist/oauth-study-sound.mp4 build/all
+python studio/verify_strips.py dist/oauth-study-sound.mp4 build/all/timeline.json
+```
 
 ## ローカルで冒頭だけ試す
 
@@ -137,6 +152,8 @@ python tools/build.py --preview --chapter 9
 - [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)、[SAML 2.0 Core](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)
 
 ## 音声クレジット
+
+BGM・効果音・環境音は OpenAI Sound で制作しました。
 
 **VOICEVOX:四国めたん**
 

@@ -1,5 +1,5 @@
 name: OAuth 勉強会動画の生成
-run-name: "動画生成 / ${{ inputs.chapter || '窓口シーンの動作確認' }} / ${{ github.run_number }}"
+run-name: "動画生成 / ${{ inputs.chapter || (contains(github.event.head_commit.message, '[render-all]') && 'all') || '窓口シーンの動作確認' }} / ${{ github.run_number }}"
 
 on:
   workflow_dispatch:
@@ -39,6 +39,8 @@ on:
     paths:
       - 'script/storyboard.json'
       - 'src/counters.json'
+      - 'studio/**'
+      - '.github/workflows/render.yml'
 
 permissions:
   contents: read
@@ -49,7 +51,7 @@ jobs:
     timeout-minutes: 120
     env:
       VOICEVOX_URL: http://127.0.0.1:50021
-      CHAPTER: ${{ inputs.chapter || '06-07' }}
+      CHAPTER: ${{ inputs.chapter || (contains(github.event.head_commit.message, '[render-all]') && 'all') || '06-07' }}
       SPEED: ${{ inputs.speed || '1.0' }}
       PYTHONUNBUFFERED: '1'
     steps:
@@ -85,6 +87,8 @@ jobs:
           done
           echo "::error::VOICEVOX が起動しませんでした"
           exit 1
+      - name: 音響と字幕強調の準備
+        run: python -m pip install -r studio/requirements.txt
       - name: 音声・字幕・映像を生成して再生時間と章の位置を検査
         shell: bash
         run: |
@@ -108,13 +112,16 @@ jobs:
             python tools/voicevox.py "${args[@]}" --speed="$SPEED"
             python tools/build.py "${args[@]}"
             python tools/check_video.py "dist/$name.mp4" "build/$folder"
-            cp "dist/$name.mp4" "deliver/$name.mp4"
+            python studio/finish.py "dist/$name.mp4" "deliver/$name.mp4" --timeline "build/$folder/timeline.json"
+            python tools/check_video.py "deliver/$name.mp4" "build/$folder"
+            python studio/verify_strips.py "deliver/$name.mp4" "build/$folder/timeline.json"
+            python studio/verify_audio.py "deliver/$name.mp4" "dist/$name.mp4" "build/$folder/timeline.json" | tee "deliver/$name-audio.txt"
             cp "build/$folder/subtitles.srt" "deliver/$name.srt"
             cp "build/$folder/chapters.txt" "deliver/$name-chapters.txt"
           done
-          echo "VOICEVOX:四国めたん" > deliver/credit.txt
+          printf '%s\n' 'VOICEVOX:四国めたん' 'BGM・効果音・環境音: OpenAI Sound' > deliver/credit.txt
       - name: 動画と字幕を Artifacts に保存
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || env.CHAPTER == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: oauth-study-${{ env.CHAPTER }}-${{ github.run_id }}-${{ github.run_attempt }}
