@@ -38,6 +38,7 @@ on:
     branches: [main]
     paths:
       - 'script/storyboard.json'
+      - 'script/readings.json'
       - 'src/counters.json'
       - 'studio/**'
       - '.github/workflows/render.yml'
