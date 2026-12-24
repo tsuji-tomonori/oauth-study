@@ -1,5 +1,5 @@
 name: OAuth 勉強会動画の生成
-run-name: "動画生成 / ${{ inputs.chapter || '窓口シーンの動作確認' }} / ${{ github.run_number }}"
+run-name: "動画生成 / ${{ inputs.chapter || '全16章' }} / ${{ github.run_number }}"
 
 on:
   workflow_dispatch:
@@ -33,12 +33,10 @@ on:
         required: true
         type: string
         default: '1.0'
-  # 絵コンテ変更時は窓口の場面を実際に合成・描画し、ランナー内で検査する。
+  # この書き出し専用ブランチでのみ、全編を生成して成果物に保存する。
   push:
-    branches: [main]
-    paths:
-      - 'script/storyboard.json'
-      - 'src/counters.json'
+    branches: ['render/full-20261224']
+    paths: ['.github/workflows/render.yml']
 
 permissions:
   contents: read
@@ -49,7 +47,7 @@ jobs:
     timeout-minutes: 120
     env:
       VOICEVOX_URL: http://127.0.0.1:50021
-      CHAPTER: ${{ inputs.chapter || '06-07' }}
+      CHAPTER: ${{ inputs.chapter || 'all' }}
       SPEED: ${{ inputs.speed || '1.0' }}
       PYTHONUNBUFFERED: '1'
     steps:
@@ -108,13 +106,14 @@ jobs:
             python tools/voicevox.py "${args[@]}" --speed="$SPEED"
             python tools/build.py "${args[@]}"
             python tools/check_video.py "dist/$name.mp4" "build/$folder"
+            sha256sum "dist/$name.mp4"
+            cp "build/$folder/timeline.json" "deliver/$name-timeline.json"
             cp "dist/$name.mp4" "deliver/$name.mp4"
             cp "build/$folder/subtitles.srt" "deliver/$name.srt"
             cp "build/$folder/chapters.txt" "deliver/$name-chapters.txt"
           done
           echo "VOICEVOX:四国めたん" > deliver/credit.txt
       - name: 動画と字幕を Artifacts に保存
-        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: oauth-study-${{ env.CHAPTER }}-${{ github.run_id }}-${{ github.run_attempt }}
