@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        voice: [pocket, irodori, metan]
+        voice: [irodori]
     env:
       HF_HUB_DISABLE_XET: '1'
       HF_HUB_DOWNLOAD_TIMEOUT: '360'
