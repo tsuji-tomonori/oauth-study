@@ -32,7 +32,12 @@ jobs:
       - run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
           pip install style-bert-vits2==2.5.0 "transformers==4.48.3" 'huggingface-hub<1' sentencepiece accelerate scipy 'numpy<2' protobuf
-      - run: python -u tools/pilot.py
+      - run: |
+          curl -fsSL --retry 4 https://huggingface.co/ayousanz/style-bert-vits2-pretrained-model-ver1/resolve/main/G_0.pth -o G_0.pth
+          echo "c236e6904b35f967f3158720e2566c11d7f594f3e2f6e1427d1baae12f6e58df  G_0.pth" | sha256sum -c -
+          curl -fsSL --retry 4 https://huggingface.co/ayousanz/tsukuyomi-chan-style-bert-vits2-model/resolve/main/style_vectors.npy -o style.npy
+          echo "c3b8cda77c40697e8548eea0fa74bcf6bd107703fd9bb07acd4d169a6858a57b  style.npy" | sha256sum -c -
+          python -u tools/pilot.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pilot
