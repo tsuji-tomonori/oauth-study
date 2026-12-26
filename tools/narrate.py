@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -61,9 +60,13 @@ def load():
     bert_models.load_model(Languages.JP, BERT)
     bert_models.load_tokenizer(Languages.JP, BERT)
 
+    # In the ver1 listening test, lowering the contextual projection made
+    # loanwords clearer while retaining sentence intonation.
+    model.enc_p.bert_proj.register_forward_hook(lambda _layer, _args, out: out * .38)
+
     def speak(row, speed):
-        torch.manual_seed(int(row.digest[:8], 16))
-        audio = infer(row.speech, style, .2, .59, .58, 1.13/speed,
+        torch.manual_seed(128)
+        audio = infer(row.speech, style, .15, .47, .53, 1.09/speed,
                       0, Languages.JP, hp, model, "cpu")
         return master(audio, hp.data.sampling_rate)
     return speak
@@ -104,7 +107,7 @@ def main():
     for i, row in enumerate(select(args)):
         if args.shard is not None and i % 4 != args.shard:
             continue
-        info = {"digest": row.digest, "speed": args.speed, "engine": "ver1-jp-extra-1"}
+        info = {"digest": row.digest, "speed": args.speed, "engine": "ver1-jp-extra-2"}
         if args.dry_run:
             print(row.key, row.speech)
             continue

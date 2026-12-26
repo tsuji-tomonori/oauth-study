@@ -1,6 +1,7 @@
 """Rebuild after the default oauth-study render or from a matching source MP4."""
 import argparse, json, subprocess as sp, tempfile
 from pathlib import Path
+from math import ceil
 from titles import HERE
 from picture import render
 from mix import mix
@@ -17,6 +18,11 @@ def timeline(source):
         cursor+=c['frames']
         row=out.setdefault(c['id'],{'text':c['text'],'i':c['start']})
         row['j']=cursor
+        op=c["op"]
+        if op[:2]==["acting","sign"]:
+            row["stamp_frame"]=c["start"]-row["i"]+ceil(op[3][2][0]*(c["frames"]-1))
+        if op[:2]==["displayPhone","press2"]:
+            row["tap_frame"]=c["start"]-row["i"]
     assert cursor==d['frames']
     return out
 def verify(src,rows,final=False):

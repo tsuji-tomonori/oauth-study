@@ -57,7 +57,7 @@ def score(rows,cues,n):
             marks.append((v['i']*SPF,'c06b' if k=='06-13' else 'c06a' if k=='06-01' else 'c'+k[:2]))
     music=np.zeros((n,2),'f')
     # Trim between per-chapter loudness normalization and voice ducking.
-    trims={'c01':1.7,'c02':.4,'c03':-.6,'c04':-3.2,'c05':.2,'c06a':-.8,'c06b':-.9,'c07':.2,'c08':-.3,'c09':-.3,'c10':.3,'c11':0,'c12':0,'c13':-.4,'c14':-1.1,'c15':-1.2,'c16':1.1}
+    trims={'c01':1.7,'c02':.4,'c03':-.6,'c04':-3.2,'c05':.2,'c06a':-.8,'c06b':-.9,'c07':-1.0,'c08':-.3,'c09':-.3,'c10':.3,'c11':0,'c12':0,'c13':-.4,'c14':-1.1,'c15':-1.2,'c16':1.1}
     for j,(pos,name) in enumerate(marks):
         end=marks[j+1][0] if j+1<len(marks) else n
         start=max(0,pos-int(.62*SR))

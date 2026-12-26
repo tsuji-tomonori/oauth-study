@@ -8,11 +8,11 @@ GitHub へのログインは不要です。ZIP を展開し、`oauth-study.mp4` 
 
 パン屋の会員、集計ロボ、店舗の従業員を例に、誰がどの操作を許可するのかを追う勉強会用の教材です。固定カメラ・作画改訂版の絵と図解を使い、全16章を一人のナレーションで進めます。
 
-[台本を読む](script/narration.txt)　·　[絵コンテを見る](script/storyboard.json)　·　[音声を作る](tools/voicevox.py)　·　[動画を作る](tools/build.py)
+[台本を読む](script/narration.txt)　·　[絵コンテを見る](script/storyboard.json)　·　[音声を作る](tools/narrate.py)　·　[動画を作る](tools/build.py)
 
 ## GitHub Actions で動画を生成する
 
-PC に制作環境を用意しなくても、GitHub 上で四国めたんのナレーション、章ごとの BGM、効果音、強調字幕付きの動画を生成できます。
+PC に制作環境を用意しなくても、GitHub 上でStyle-Bert-VITS2 のナレーション、章ごとの BGM、効果音、強調字幕付きの動画を生成できます。
 
 1. [OAuth 勉強会動画の生成](https://github.com/tsuji-tomonori/oauth-study/actions/workflows/render.yml) を開き、**Run workflow** を選びます。
 2. ブランチは `main` を選び、生成範囲と話速を指定します。標準の話速は `1.0` です。
@@ -26,7 +26,7 @@ PC に制作環境を用意しなくても、GitHub 上で四国めたんのナ�
 
 全編の ZIP は `oauth-study.zip` です。章別の ZIP は `oauth-study-ch01.zip` や `oauth-study-ch06-07.zip` のように章番号が付きます。章別の公開では全編の最新版リンクを更新しません。各 ZIP には MP4、字幕（SRT）、章情報、音声検査結果、音声クレジットが入ります。書き出した動画とナレーションは Git に追加しません。BGM・効果音・店内音は [studio/cues](studio/cues) に収録しています。実行にはリポジトリへの書き込み権限が必要です。
 
-ワークフローはランナー内で VOICEVOX Engine を起動します。トークンや API キーの設定は不要です。全カットを検査した上で、書き出した動画のフレーム数、再生時間、章位置、字幕を [タイムラインと照合](tools/check_video.py) します。`main` の絵コンテまたは窓口の作画設定が変わったときにも第6章と第7章を自動検査します。音響・強調字幕・読み替え辞書の変更は、コミットメッセージに `[render-all]` を含めて `main` にプッシュすると全編を生成できます。`main` での全編生成は自動・手動ともに公開されます。第6・7章の自動検査と別ブランチの実行では公開しません。Actions 側の一時保存は7日間です。Releases の ZIP はその後もダウンロードできます。
+ワークフローはランナー内で音声を合成します。全編は4組に分けて並行処理します。トークンや API キーの設定は不要です。全カットを検査した上で、書き出した動画のフレーム数、再生時間、章位置、字幕を [タイムラインと照合](tools/check_video.py) します。`main` の絵コンテまたは窓口の作画設定が変わったときにも第6章と第7章を自動検査します。音響・強調字幕・読み替え辞書の変更は、コミットメッセージに `[render-all]` を含めて `main` にプッシュすると全編を生成できます。`main` での全編生成は自動・手動ともに公開されます。第6・7章の自動検査と別ブランチの実行では公開しません。Actions 側の一時保存は7日間です。Releases の ZIP はその後もダウンロードできます。
 
 ## 音響と字幕の仕上げ
 
@@ -41,14 +41,17 @@ python -m pip install -r studio/requirements.txt
 python studio/finish.py dist/oauth-study.mp4 dist/oauth-study-sound.mp4 --timeline build/all/timeline.json
 python tools/check_video.py dist/oauth-study-sound.mp4 build/all
 python studio/verify_strips.py dist/oauth-study-sound.mp4 build/all/timeline.json
+python studio/verify_motion.py dist/oauth-study-sound.mp4 build/all/timeline.json
 ```
 
 ## ローカルで冒頭だけ試す
 
-音声には Python 3.10 以降と、四国めたんを使える [VOICEVOX](https://voicevox.hiroshiba.jp/product/shikoku_metan/) が必要です。Python の追加パッケージはありません。VOICEVOX を起動してから、リポジトリのルートで実行します。
+Python 3.11、curl、CPU 版 PyTorch を使用します。初回は公開モデル、日本語 BERT、発音辞書をダウンロードします。台本の本文はローカルで処理します。リポジトリのルートで実行してください。
 
 ```sh
-python tools/voicevox.py --chapter 1 --limit 3
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+python -m pip install -r tools/requirements.txt
+python tools/narrate.py --chapter 1 --limit 3
 python tools/build.py --chapter 1 --limit 3 --audio-only
 ```
 
@@ -70,11 +73,11 @@ python tools/build.py --chapter 1 --limit 3
 ## 全章を作る
 
 ```sh
-python tools/voicevox.py
+python tools/narrate.py
 python tools/build.py
 ```
 
-音声は**四国めたん（ノーマル）**です。スタイル ID は起動中のエンジンから取得します。各文の長さを測り、作画、図解、字幕、シークバー、章の開始位置を24 fpsのフレーム境界にそろえます。元動画の音声や映像ファイルを用意する必要はありません。
+[ayousanz の ver1](https://huggingface.co/ayousanz/style-bert-vits2-pretrained-model-ver1) を JP-Extra で読み込みます。話者情報（emb_g.weight）を含む G_0.pth と、同じ作者の [つくよみちゃんのスタイルベクトル](https://huggingface.co/ayousanz/tsukuyomi-chan-style-bert-vits2-model/blob/main/style_vectors.npy) を使います。両ファイルは SHA-256 を照合した後に読み込みます。各文の長さを測り、作画、図解、字幕、シークバー、章の開始位置を24 fpsのフレーム境界にそろえます。元動画の音声や映像ファイルを用意する必要はありません。
 
 | 出力先 | 内容 |
 | --- | --- |
@@ -91,10 +94,10 @@ python tools/build.py
 
 1. [台本](script/narration.txt) の行頭の ID を残して、本文を編集します。ID と章見出しは読み上げません。
 2. 略語や助数詞の読みを [読み替え辞書](script/readings.json) で調整します。長い語を優先し、読み上げにだけ反映します。
-3. `python tools/voicevox.py --dry-run --chapter 9` でエンジンに接続せずに読みを確認します。
-4. `python tools/voicevox.py` を再実行し、`python tools/build.py` で書き出します。
+3. `python tools/narrate.py --dry-run --chapter 9` でエンジンに接続せずに読みを確認します。
+4. `python tools/narrate.py` を再実行し、`python tools/build.py` で書き出します。
 
-同じ読み・話速・スタイル・エンジンバージョンの音声を再利用します。話速は `--speed 0.95` のように指定できます。VOICEVOX 側の辞書を変更した場合は `--force` で再合成してください。既定の接続先は `http://127.0.0.1:50021` です。別のローカルエンジンには `--url` または `VOICEVOX_URL` で接続できます。指定した接続先に読み上げ用の本文が送られます。
+同じ読み・話速・スタイル・エンジンバージョンの音声を再利用します。話速は `--speed 0.95` のように指定できます。辞書や合成の条件を変えた後にすべての音声を作り直す場合は `--force` を付けます。
 
 ## 図解と作画を調整する
 
@@ -110,6 +113,10 @@ python tools/build.py
 | `booking`、`paintDiagram`、`stepDiagram` | 会員番号の例、絵の具による鍵共有、歩数による署名の説明 |
 
 [作画素材](assets/) は静止画の WebP です。作画シートは左上、右上、左下、右下の順に 0〜3 を割り当てています。例えば `shop0` は `shop.webp` の左上です。未使用のコマは透明です。アイコンは `cast`、`tokens`、`links` の3シートにまとめています。描画と字幕の配置は [draw.cjs](src/draw.cjs)、書き出しは [render.cjs](src/render.cjs) が担当します。
+
+### 手元の動きと寄りのカット
+
+第3章では色を混ぜた後にグラスを交換します。第11章では書類の受け渡しに合わせて手元に寄ります。`detail` はこの2枚を収めた `details.webp` の上下を使います。第13・15章の押印は予備動作から接地、持ち上げまで、第16章の指は接近からタップ、離れるまでを24 fpsで描画します。接触音を調整するときは [効果音の配置](studio/effects.py) も確認してください。
 
 ### 窓口と作画の対応
 
@@ -135,7 +142,7 @@ python tools/build.py --check
 python tools/build.py --preview --chapter 9
 ```
 
-テストではローカルの模擬サーバーを使い、話者選択、合成リクエスト、キャッシュ、音声と映像の長さを確認します。`--check` と `--preview` には `npm ci` と日本語フォントが必要です。`build/preview/ch09/` に各カットの最終状態が JPEG で並びます。プレビューの時刻は仮の値です。フォントを指定する場合は、環境変数 `OAUTH_FONT` に日本語フォントファイルのパスを設定します。
+テストでは音声合成を省き、読み替え、キャッシュ、音声と映像の長さを確認します。`--check` と `--preview` には `npm ci` と日本語フォントが必要です。`build/preview/ch09/` に各カットの最終状態が JPEG で並びます。プレビューの時刻は仮の値です。フォントを指定する場合は、環境変数 `OAUTH_FONT` に日本語フォントファイルのパスを設定します。
 
 ## 章構成
 
@@ -157,8 +164,10 @@ python tools/build.py --preview --chapter 9
 
 ## 音声クレジット
 
-BGM・効果音・環境音は OpenAI Sound で制作しました。
+ナレーション　Style-Bert-VITS2（ayousanz / style-bert-vits2-pretrained-model-ver1）  
+音声合成に、フリー素材キャラクター「つくよみちゃん」が無償公開している音声データを使用しました。  
+つくよみちゃんコーパス（CV.夢前黎） https://tyc.rei-yumesaki.net/material/corpus/  
+BGM・効果音・環境音　OpenAI Sound  
+追加作画　OpenAI ImageGen  
 
-**VOICEVOX:四国めたん**
-
-生成動画の冒頭と末尾にクレジットを表示します。音声を単独で使用する際も、[VOICEVOX 利用規約](https://voicevox.hiroshiba.jp/term/) と [四国めたんの公式ページ](https://voicevox.hiroshiba.jp/product/shikoku_metan/) から利用条件を確認してください。[VOICEVOX Engine](https://github.com/VOICEVOX/voicevox_engine) と音声モデルは各自の環境で起動します。
+[音声の利用条件](https://tyc.rei-yumesaki.net/work/software/style-bert-vits2/) と [クレジット](credit.txt) をご確認ください。

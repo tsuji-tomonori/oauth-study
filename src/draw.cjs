@@ -413,34 +413,32 @@ function stamp(keys) {
 }
 
 // 真上から見た交換。奥と手前で経路を分け、両方が止まってから手を離す。
-function exchangePaint(fy,keys) {
-  const reach=ease((fraction-.06)/.61);
-  const pass=Math.sin(Math.PI*reach);
-  const release=ease((fraction-.68)/.15);
-  if (release < 1) {
-    fill(0,0,W,607,'#ecc9a9');
-    for(let i=0;i<86;i++) {
-      const y=i*7.3;
-      L(0,y,W,y+3*Math.sin(i*2),'#a35e3420',.5+i%3*.5);
-    }
-    function glass(right,x,y) {
-      c.save();
-      c.shadowColor='#69391859';
-      c.shadowBlur=5+7*pass;
-      c.shadowOffsetY=12+pass*11;
-      c.shadowOffsetX=5;
-      const s=.95, anchor=right?293:795;
-      c.drawImage(art.glasses,right?1086:0,0,1086,724,x-anchor*s,y-184*s,1086*s,724*s);
-      c.restore();
-    }
-    glass(false,mix(302,836,reach),mix(253,213,reach)-94*pass);
-    glass(true,mix(979,390,reach),mix(361,381,reach)+76*pass);
+function exchangePaint(keys) {
+  const reach = ease((fraction-.055)/(keys.at(-1)[0]-.055));
+  const pass = Math.sin(Math.PI*reach);
+  fill(0,0,W,607,'#ecc9a9');
+  for(let i=0;i<86;i++) {
+    const y=i*7.3;
+    L(0,y,W,y+3*Math.sin(i*2),'#a35e3419',.5+i%3*.5);
   }
-  if (release > 0) {
-    fade(release);
-    panel('mix3',fy);
-    done();
+  function glass(right,x,y) {
+    c.save();
+    c.shadowColor='#69391859';
+    c.shadowBlur=5+7*pass;
+    c.shadowOffsetY=12+pass*11;
+    c.shadowOffsetX=5;
+    const s=.95, anchor=right?293:795;
+    c.drawImage(art.glasses,right?1086:0,0,1086,724,x-anchor*s,y-184*s,1086*s,724*s);
+    c.restore();
   }
+  glass(false,mix(302,836,reach),mix(253,213,reach)-85*pass);
+  glass(true,mix(979,390,reach),mix(361,381,reach)+84*pass);
+}
+
+function detail(subject) {
+  const y = { envelope: 3, glasses: 474 }[subject];
+  if (y === undefined) throw Error('不明な手元のカット '+subject);
+  c.drawImage(art.details,347,y,978,464,0,0,W,607);
 }
 
 function paintDiagram(phase,k) {
@@ -523,7 +521,7 @@ function stepDiagram(i,k) {
 // Preserve the lead-in and let the last pose settle before the explanatory cut.
 function acting(name, fy, keys) {
   if (name==='sign') return stamp(keys);
-  if (name==='mix') return exchangePaint(fy,keys);
+  if (name==='mix') return exchangePaint(keys);
   const end = keys.at(-1)[0];
   const span = min(.64, max(.4, end-keys[1][0]+.24));
   const begin = clamp(keys[1][0]-.16,.12,.84-span);
@@ -531,7 +529,7 @@ function acting(name, fy, keys) {
   const i = floor(phase);
   panel(name+keys[i][1],fy);
   if (i+1<keys.length) {
-    fade(ease((phase-i-.15)/.7));
+    fade(ease((phase-i-.27)/.46));
     panel(name+keys[i+1][1],fy);
     done();
   }
@@ -638,7 +636,7 @@ function counter(role, stage, symbol, value, detail) {
 
 const draw = {
   counterPair, counter,
-  panel, acting, strip, dip, flow, twin, folio, booking,
+  panel, acting, detail, strip, dip, flow, twin, folio, booking,
   paintDiagram, stepDiagram, displayPhone, laptop
 };
 const groupNames = ['注文', '通信', '連携', '委任', '権限', '保護', '復習'];

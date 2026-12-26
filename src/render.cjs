@@ -14,11 +14,8 @@ async function writeVideo(cut, total) {
   const [name] = cut.op;
   const moving = name === 'acting' || (name === 'displayPhone' && cut.op[1].startsWith('press'))
     ? cut.frames : durations[name] || 0;
-  const changes = name === 'acting'
-    ? new Set(cut.op[3].map(([ratio]) => Math.ceil(ratio * (cut.frames - 1))))
-    : new Set();
   for (let i = 0; i < cut.frames; i++) {
-    if (i <= moving || changes.has(i) || i % 12 === 0 || i === cut.frames - 1) {
+    if (i <= moving || i % 12 === 0 || i === cut.frames - 1) {
       pixels = frameAt(cut, i, total).data();
     }
     if (!process.stdout.write(pixels)) await once(process.stdout, 'drain');

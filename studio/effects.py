@@ -29,15 +29,18 @@ def add(bed,rows,cues):
     if '07-06' in rows:hit('07-06','slip',shot('07-06',1,2)+.84,-25)
     hit('08-09','slip',1.21,-26)
     if '09-14' in rows:hit('09-14','stamp',shot('09-14',1,2)+.32,-23)
-    if '13-12' in rows:
+    for key,level in [('13-12',-22),('15-10',-25)]:
+        if key in rows and 'stamp_frame' in rows[key]:
+            hit(key,'stamp',rows[key]['stamp_frame']/24,level)
+    # Legacy timing map (pre-ver1) does not have per-shot markers.
+    if '13-12' in rows and 'stamp_frame' not in rows['13-12']:
         from math import ceil
         row=rows['13-12']
         first=(row['j']-row['i']-3)//2
         second=row['j']-row['i']-first
         hit('13-12','stamp',(first+ceil(.776*(second-1)))/24,-22)
-    if "15-10" in rows:
-        from math import ceil
-        hit("15-10","stamp",ceil(.594*(round(shot("15-10",1,2)*24)-1))/24,-25)
     hit('10-01','bell',.17,-29)
     for key in ('12-08','12-10','12-13'):hit(key,'tap',.33,-26)
-    if '16-02' in rows:hit('16-02','tap',shot('16-02',2,3),-22)
+    if '16-02' in rows:
+        frame=rows['16-02'].get('tap_frame')
+        hit('16-02','tap',frame/24 if frame is not None else shot('16-02',2,3),-22)

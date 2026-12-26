@@ -1,19 +1,11 @@
 # パン屋で学ぶ OAuth 2.0　音響・字幕編集キット
 
-[oauth-study の対象版](https://github.com/tsuji-tomonori/oauth-study/tree/3fb01913fe34baa418bbb9b92cb8c220b309eb7a) に合わせた後処理用の資材です。音声は VOICEVOX:四国めたん。BGM、効果音、環境音は OpenAI Sound で制作しました。再生成に音楽生成サービスへの接続は不要です。
+音声は Style-Bert-VITS2 ver1（つくよみちゃんコーパス、CV.夢前黎）です。BGM、効果音、環境音は OpenAI Sound で制作しました。[音声クレジット](../credit.txt) を動画と一緒に配布します。
 
-## 既存の動画に適用する
-
-リポジトリのルートで実行します。入力は BGM の入っていない元の勉強会 MP4 です。元動画は同梱していません。標準の 16 章版に対応する時刻を lines.json に収録しています。
-
-Ubuntu・WSL では FFmpeg、ffprobe、Noto Sans CJK JP Bold と Python 3.11 以降を用意します。他の環境では環境変数 OAUTH_BOLD_FONT に日本語の太字フォントを指定できます。作業領域の目安は 2 GB です。
+Ubuntu・WSL では FFmpeg、ffprobe、Noto Sans CJK JP Bold と Python 3.11 を用意します。環境変数 OAUTH_BOLD_FONT で太字フォントを指定できます。生成した動画と同じタイムラインを指定してください。既存の lines.json は旧版の時刻です。
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
 python -m pip install -r studio/requirements.txt
-python studio/finish.py OAuth-Study.mp4 OAuth-Study-Sound.mp4
-python studio/verify_strips.py OAuth-Study-Sound.mp4
 ```
 
 ## リポジトリで作り直す
@@ -24,6 +16,7 @@ python studio/verify_strips.py OAuth-Study-Sound.mp4
 python studio/finish.py dist/oauth-study.mp4 dist/oauth-study-sound.mp4 --timeline build/all/timeline.json
 python tools/check_video.py dist/oauth-study-sound.mp4 build/all
 python studio/verify_strips.py dist/oauth-study-sound.mp4 build/all/timeline.json
+python studio/verify_motion.py dist/oauth-study-sound.mp4 build/all/timeline.json
 ```
 
 GitHub Actions では既存の検査後にこの処理を実行します。完成版で強調字幕の表示区間、音声の有無、各章の伴奏とナレーションの音量差、チャプター位置を再検査します。台本の改訂時は文 ID、カットの切り替わりと強調語を再確認してください。
