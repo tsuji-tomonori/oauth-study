@@ -35,7 +35,7 @@ on:
         default: '1.0'
   # 絵コンテ変更時は窓口の場面を実際に合成・描画し、ランナー内で検査する。
   push:
-    branches: [main, feature/sbv2-motion]
+    branches: [main]
     paths:
       - 'script/storyboard.json'
       - 'script/readings.json'

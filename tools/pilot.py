@@ -63,15 +63,19 @@ def load():
 
     from common import read_script
     from scipy.io.wavfile import write
-    for row in read_script():
-        if row.key not in ("01-01","03-05","06-29","07-10","09-11"):continue
-        for name,noise,w,sdp,mult,slow in [
-            ("smooth",.20,.28,0,1.,1.14),("clear",.42,.48,.1,1.4,1.2),
-            ("native",.65,.8,.2,1.,1.),("calm",.34,.25,0,.65,1.05)]:
+    for name,s in [
+       ('a',"電子署名の一例として、エドニーゴーゴーイチキューを取り上げます。"),
+       ('b',"電子署名の一例として、エド、ニーゴーゴーイチキュウを取り上げます。"),
+       ('c',"ここでは、エスニーゴーロクという方式で印を作ります。"),
+       ('d',"ここでは、エスにごうろく、という方式で印を作ります。"),
+       ('e',"このために使う仕組みが、ピクシーです。"),
+       ('f',"これが、クライアント、クレデンシャルズと呼ばれる方式です。"),
+       ('g',"家計簿アプリに、パン屋での買い物を、自動で記録したいとします。"),
+       ('h',"登録された戻り先を通じて、家計簿アプリに、認可コードが届きます。")]:
+        for param,noise,w,sdp,mult,slow in [('A',.42,.48,.1,1.4,1.2),('B',.2,.28,0,1.,1.14)]:
             torch.manual_seed(128)
-            y=infer(row.speech,style*mult,sdp,noise,w,slow,0,Languages.JP,hp,model,"cpu")
-            print(name,row.key,len(y)/44100)
-            write(name+row.key+".wav",RATE,master(y,44100))
+            y=infer(s,style*mult,sdp,noise,w,slow,0,Languages.JP,hp,model,"cpu")
+            write(name+param+".wav",RATE,master(y,44100))
 def master(audio, sr):
     import numpy as np
     from scipy.signal import resample_poly, butter, sosfilt
