@@ -63,6 +63,9 @@ def pcm(audio, rate):
     if not ix.size:
         raise ValueError('Silent waveform')
     x = x[max(0,ix[0]-1200):ix[-1]+2400]
+    if VOICE == "pocket":
+        from pause import shorten_gaps
+        x = shorten_gaps(x, RATE)
     x *= min(.064/np.sqrt(np.mean(x*x)), .87/np.abs(x).max())
     x = .66*np.tanh(x/.66)
     fade = np.sin(np.linspace(0,np.pi/2,120))**2
