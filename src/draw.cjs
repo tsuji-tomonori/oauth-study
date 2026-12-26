@@ -694,7 +694,7 @@ function hud(cut, frame, total) {
   });
   if (cut.credit) {
     R(686, 566, 568, 34, 12, '#fffcf4ef');
-    tx('音声　Style-Bert-VITS2 ・ つくよみちゃんコーパス（CV.夢前黎）', 970, 583, 18, ink, 550);
+    tx('音声　VOICEVOX:四国めたん', 1088, 583, 20, ink, 312);
   }
   fill(0, 607, W, 113, '#fffcf4');
   fill(0, 607, W, 4, '#d9ded7');
