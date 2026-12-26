@@ -65,16 +65,17 @@ def load():
     from scipy.io.wavfile import write
     for name,s in [
        ('a',"電子署名の一例として、エドニーゴーゴーイチキューを取り上げます。"),
-       ('b',"電子署名の一例として、エド、ニーゴーゴーイチキュウを取り上げます。"),
+       ('b',"そこで、トークンをアプリの公開鍵に結び付ける、ディーポップを使います。"),
        ('c',"ここでは、エスニーゴーロクという方式で印を作ります。"),
-       ('d',"ここでは、エスにごうろく、という方式で印を作ります。"),
-       ('e',"このために使う仕組みが、ピクシーです。"),
        ('f',"これが、クライアント、クレデンシャルズと呼ばれる方式です。"),
        ('g',"家計簿アプリに、パン屋での買い物を、自動で記録したいとします。"),
        ('h',"登録された戻り先を通じて、家計簿アプリに、認可コードが届きます。")]:
-        for param,noise,w,sdp,mult,slow in [('A',.42,.48,.1,1.4,1.2),('B',.2,.28,0,1.,1.14)]:
+        for param,b,m in [('no',0,1),('lite',.38,1),('mid',.7,1.2),('phon',.6,1.65),('text',1.,1.6)]:
             torch.manual_seed(128)
-            y=infer(s,style*mult,sdp,noise,w,slow,0,Languages.JP,hp,model,"cpu")
+            h1=model.enc_p.bert_proj.register_forward_hook(lambda mod,args,out:out*b)
+            h2=model.enc_p.emb.register_forward_hook(lambda mod,args,out:out*m)
+            y=infer(s,style,.15,.47,.53,1.09,0,Languages.JP,hp,model,"cpu")
+            h1.remove();h2.remove()
             write(name+param+".wav",RATE,master(y,44100))
 def master(audio, sr):
     import numpy as np
