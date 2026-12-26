@@ -40,7 +40,7 @@ def plan(lines, out, *, preview=False, build=BUILD):
                 pcm = cached_audio(row, build)
                 if pcm is None:
                     raise ValueError(f"{row.key} の音声が未生成、変更済み、または不正です。"
-                                     "python tools/narrate.py を実行してください")
+                                     "python tools/voicevox.py を実行してください")
                 samples = len(pcm) // 2
                 spoken = (samples + SAMPLES_PER_FRAME - 1) // SAMPLES_PER_FRAME
             n = len(row.shots)

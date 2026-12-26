@@ -15,9 +15,9 @@ SOURCE = ROOT / "script"
 RATE = 24_000
 FPS = 24
 SAMPLES_PER_FRAME = RATE // FPS
-SPEAKER = "つくよみちゃんコーパス（CV.夢前黎）"
-STYLE = "ayousanz-ver1-jp-extra-2"
-CREDIT = "Style-Bert-VITS2 ver1 ・ " + SPEAKER
+SPEAKER = "四国めたん"
+STYLE = "ノーマル"
+CREDIT = "VOICEVOX:" + SPEAKER
 
 
 @dataclass(frozen=True)
@@ -62,8 +62,6 @@ def read_script(source=SOURCE):
         keys.add(key)
         speech = pattern.sub(lambda m: words[m[0]], text)
         speech = re.sub(r'[\s「」]', "", speech)
-        # ver1 sometimes drops the onset of technical terms after a pause.
-        speech = re.sub(r'、(?=エドニーゴー|アクセストークン|トークン|アプリ|ティーエルエス|エーピーアイ|認可コード|パン屋)', '', speech)
         lines.append((key, chapter, title, number, text, speech))
     if chapter != 16 or not number or keys != set(board):
         raise ValueError(f"台本と全16章の絵コンテが一致しません。差分 {keys ^ set(board)}")

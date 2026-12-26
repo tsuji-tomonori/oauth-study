@@ -1,6 +1,6 @@
 # パン屋で学ぶ OAuth 2.0　音響・字幕編集キット
 
-音声は Style-Bert-VITS2 ver1（つくよみちゃんコーパス、CV.夢前黎）です。BGM、効果音、環境音は OpenAI Sound で制作しました。[音声クレジット](../credit.txt) を動画と一緒に配布します。
+音声は VOICEVOX:四国めたん（ノーマル）です。BGM、効果音、環境音は OpenAI Sound で制作しました。[音声クレジット](../credit.txt) を動画と一緒に配布します。
 
 Ubuntu・WSL では FFmpeg、ffprobe、Noto Sans CJK JP Bold と Python 3.11 を用意します。環境変数 OAUTH_BOLD_FONT で太字フォントを指定できます。生成した動画と同じタイムラインを指定してください。既存の lines.json は旧版の時刻です。
 
