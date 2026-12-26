@@ -6,7 +6,7 @@ from titles import HERE
 from picture import render
 from mix import mix
 def probe(path):
-    return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_chapters','-of','json',str(path)]))
+    return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_chapters','-show_format','-of','json',str(path)]))
 def timeline(source):
     if not source:return json.loads((HERE/'lines.json').read_text('utf-8'))
     d=json.loads(source.read_text('utf-8'))
