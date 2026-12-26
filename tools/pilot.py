@@ -63,19 +63,23 @@ def load():
 
     from common import read_script
     from scipy.io.wavfile import write
+    model.enc_p.bert_proj.register_forward_hook(lambda mod,args,out:out*.38)
     for name,s in [
-       ('a',"電子署名の一例として、エドニーゴーゴーイチキューを取り上げます。"),
-       ('b',"そこで、トークンをアプリの公開鍵に結び付ける、ディーポップを使います。"),
-       ('c',"ここでは、エスニーゴーロクという方式で印を作ります。"),
+       ('a',"エドニーゴーゴーイチキューを、取り上げます。"),
+       ('b',"ディーポップを使います。"),
+       ('c',"エスニーゴーロクという方式で、印を作ります。"),
+       ('d',"電子署名の一例としてエドニーゴーゴーイチキューを取り上げます。"),
+       ('e',"ここではエスニーゴーロクという方式で印を作ります。"),
        ('f',"これが、クライアント、クレデンシャルズと呼ばれる方式です。"),
        ('g',"家計簿アプリに、パン屋での買い物を、自動で記録したいとします。"),
-       ('h',"登録された戻り先を通じて、家計簿アプリに、認可コードが届きます。")]:
-        for param,b,m in [('no',0,1),('lite',.38,1),('mid',.7,1.2),('phon',.6,1.65),('text',1.,1.6)]:
+       ('h',"登録された戻り先を通じて、家計簿アプリに認可コードが届きます。"),
+       ('i',"このように、アクセストークンを使って権限を渡す枠組みがオーオースにてんゼロです。"),
+       ('j',"このために使う仕組みがピクシーです。"),
+       ('k',"そこで、トークンをアプリの公開鍵に結び付けるディーポップを使います。"),
+       ('l',"一つの方法として、公開鍵と秘密鍵を使った暗号化を考えます。")]:
+        for param,slow in [('A',1.09),('B',1.20)]:
             torch.manual_seed(128)
-            h1=model.enc_p.bert_proj.register_forward_hook(lambda mod,args,out:out*b)
-            h2=model.enc_p.emb.register_forward_hook(lambda mod,args,out:out*m)
-            y=infer(s,style,.15,.47,.53,1.09,0,Languages.JP,hp,model,"cpu")
-            h1.remove();h2.remove()
+            y=infer(s,style,.15,.47,.53,slow,0,Languages.JP,hp,model,"cpu")
             write(name+param+".wav",RATE,master(y,44100))
 def master(audio, sr):
     import numpy as np
