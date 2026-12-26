@@ -1,0 +1,5 @@
+ナレーション　Style-Bert-VITS2（ayousanz / style-bert-vits2-pretrained-model-ver1）
+音声合成に、フリー素材キャラクター「つくよみちゃん」が無償公開している音声データを使用しました。
+つくよみちゃんコーパス（CV.夢前黎） https://tyc.rei-yumesaki.net/material/corpus/
+BGM・効果音・環境音　OpenAI Sound
+追加作画　OpenAI ImageGen

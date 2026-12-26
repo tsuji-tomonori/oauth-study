@@ -28,7 +28,7 @@ class StudyTests(unittest.TestCase):
             self.assertNotRegex(line.speech, "[A-Za-z]", line.key)
 
     def test_art(self):
-        used = {"tokens", "links", "cast"}
+        used = {"tokens", "links", "cast", "gestures", "writingDesk", "glasses"}
         for line in self.lines:
             for op in line.shots:
                 if op[0] == "counter":

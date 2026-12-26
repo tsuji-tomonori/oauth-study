@@ -12,7 +12,8 @@ const durations = { counter: 32, strip: 12, dip: 12, flow: 32, displayPhone: 22,
 async function writeVideo(cut, total) {
   let pixels;
   const [name] = cut.op;
-  const moving = durations[name] || 0;
+  const moving = name === 'acting' || (name === 'displayPhone' && cut.op[1].startsWith('press'))
+    ? cut.frames : durations[name] || 0;
   const changes = name === 'acting'
     ? new Set(cut.op[3].map(([ratio]) => Math.ceil(ratio * (cut.frames - 1))))
     : new Set();

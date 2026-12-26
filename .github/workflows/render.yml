@@ -29,17 +29,20 @@ on:
           - '15'
           - '16'
       speed:
-        description: "四国めたんの話速（0.5～2.0）"
+        description: "Style-Bert-VITS2 の話速（0.5～2.0）"
         required: true
         type: string
         default: '1.0'
   # 絵コンテ変更時は窓口の場面を実際に合成・描画し、ランナー内で検査する。
   push:
-    branches: [main]
+    branches: [main, feature/sbv2-motion]
     paths:
       - 'script/storyboard.json'
       - 'script/readings.json'
-      - 'src/counters.json'
+      - 'src/**'
+      - 'assets/**'
+      - 'tools/**'
+      - 'script/narration.txt'
       - 'studio/**'
       - '.github/workflows/render.yml'
 
@@ -47,14 +50,60 @@ permissions:
   contents: read
 
 jobs:
+  speech:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((inputs.chapter == 'all' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[render-all]'))) && '[0,1,2,3]' || '[0]') }}
+    env:
+      CHAPTER: ${{ inputs.chapter || (contains(github.event.head_commit.message, '[render-all]') && 'all') || '06-07' }}
+      SPEED: ${{ inputs.speed || '1.0' }}
+      SHARD: ${{ matrix.shard }}
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      OMP_NUM_THREADS: '3'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+            script
+      - name: Python を準備
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Style-Bert-VITS2 を準備
+        run: |
+          python -m pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          python -m pip install -q -r tools/requirements.txt
+      - name: ver1 の重みを照合してナレーションを合成
+        run: |
+          case "$CHAPTER" in
+            all) python tools/narrate.py --shard "$SHARD" --speed="$SPEED" ;;
+            06-07) for ch in 6 7; do python tools/narrate.py --chapter "$ch" --speed="$SPEED"; done ;;
+            0[1-9]|1[0-6]) python tools/narrate.py --chapter "$CHAPTER" --speed="$SPEED" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: voice-${{ matrix.shard }}
+          path: build/voice/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
   render:
+    needs: speech
     outputs:
       artifact_id: ${{ steps.video.outputs.artifact-id }}
       chapter: ${{ steps.scope.outputs.chapter }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      VOICEVOX_URL: http://127.0.0.1:50021
       CHAPTER: ${{ inputs.chapter || (contains(github.event.head_commit.message, '[render-all]') && 'all') || '06-07' }}
       SPEED: ${{ inputs.speed || '1.0' }}
       PYTHONUNBUFFERED: '1'
@@ -78,19 +127,12 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           python tools/build.py --check
-      - name: VOICEVOX Engine を起動して四国めたんを確認
-        run: |
-          docker run -d --name voicevox -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
-          for attempt in {1..90}; do
-            if curl -fs --max-time 5 "$VOICEVOX_URL/speakers" -o "$RUNNER_TEMP/speakers.json"; then
-              python -c 'import sys, json; assert any(s["name"] == "四国めたん" and any(t["name"] == "ノーマル" for t in s["styles"]) for s in json.load(open(sys.argv[1])))' "$RUNNER_TEMP/speakers.json"
-              exit 0
-            fi
-            if [[ "$(docker inspect -f '{{.State.Running}}' voicevox)" != true ]]; then break; fi
-            sleep 2
-          done
-          echo "::error::VOICEVOX が起動しませんでした"
-          exit 1
+      - name: 各文の合成結果を集約
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: voice-*
+          path: build/voice
+          merge-multiple: true
       - name: 音響と字幕強調の準備
         run: python -m pip install -r studio/requirements.txt
       - name: 音声・字幕・映像を生成して再生時間と章の位置を検査
@@ -113,7 +155,6 @@ jobs:
               folder="ch$part"
               name="oauth-study-$folder"
             fi
-            python tools/voicevox.py "${args[@]}" --speed="$SPEED"
             python tools/build.py "${args[@]}"
             python tools/check_video.py "dist/$name.mp4" "build/$folder"
             python studio/finish.py "dist/$name.mp4" "deliver/$name.mp4" --timeline "build/$folder/timeline.json"
@@ -123,7 +164,7 @@ jobs:
             cp "build/$folder/subtitles.srt" "deliver/$name.srt"
             cp "build/$folder/chapters.txt" "deliver/$name-chapters.txt"
           done
-          printf '%s\n' 'VOICEVOX:四国めたん' 'BGM・効果音・環境音: OpenAI Sound' > deliver/credit.txt
+          cp credit.txt deliver/
       - name: 公開用の生成範囲を記録
         id: scope
         run: echo "chapter=$CHAPTER" >> "$GITHUB_OUTPUT"
@@ -137,11 +178,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: エンジンを停止
-        if: always()
-        run: |
-          if [[ "${{ job.status }}" != success ]]; then docker logs --tail 60 voicevox 2>&1 || true; fi
-          docker rm -f voicevox >/dev/null 2>&1 || true
 
   release:
     name: 検査済みの動画 ZIP を公開
@@ -218,11 +254,9 @@ jobs:
             echo "ZIP を展開し、中の MP4 を再生してください。GitHub へのログインは不要です。"
             echo "字幕（SRT）、章情報、音声の検査結果、クレジットを同梱しています。"
             echo
-            echo "音声　VOICEVOX:四国めたん"
+            unzip -p "$NAME" credit.txt | sed 's/$/  /'
             echo
-            echo "BGM・効果音・環境音　OpenAI Sound"
-            echo
-            echo "SHA-256　`$DIGEST`"
+            echo "SHA-256　$DIGEST"
           } > notes.md
           gh release create "$TAG" "$NAME" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "パン屋で学ぶ OAuth 2.0（$LABEL） #$GITHUB_RUN_NUMBER" \

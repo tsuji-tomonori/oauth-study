@@ -32,7 +32,7 @@ def verify(src,rows,final=False):
     assert all(abs(m-float(ch['start_time']))<.002 for m,ch in zip(marks,data['chapters']))
     print('OK',frames,'frames,',len(marks),'chapters,',len(rows),'subtitles')
 def mux(src,work,out,rows):
-    sp.run(['ffmpeg','-nostdin','-v','error','-n','-i',str(work/'visual.mp4'),'-i',str(work/'mix.m4a'),'-i',str(src),'-map','0:v','-map','1:a','-map_chapters','2','-map_metadata','2','-metadata:s:a','language=jpn','-metadata:s:v','language=jpn','-metadata:s:a','handler_name=四国めたん・BGM・効果音','-metadata','comment=VOICEVOX:四国めたん / BGM・効果音・環境音: OpenAI Sound','-c','copy','-movflags','+faststart',str(out)],check=True)
+    sp.run(['ffmpeg','-nostdin','-v','error','-n','-i',str(work/'visual.mp4'),'-i',str(work/'mix.m4a'),'-i',str(src),'-map','0:v','-map','1:a','-map_chapters','2','-map_metadata','2','-metadata:s:a','language=jpn','-metadata:s:v','language=jpn','-metadata:s:a','handler_name=Style-Bert-VITS2・BGM・効果音','-metadata','comment=Style-Bert-VITS2 ver1 ・ つくよみちゃんコーパス（CV.夢前黎） https://tyc.rei-yumesaki.net/material/corpus/ / BGM・効果音・環境音: OpenAI Sound','-c','copy','-movflags','+faststart',str(out)],check=True)
     verify(out,rows,True)
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)

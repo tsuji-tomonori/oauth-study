@@ -35,6 +35,9 @@ def add(bed,rows,cues):
         first=(row['j']-row['i']-3)//2
         second=row['j']-row['i']-first
         hit('13-12','stamp',(first+ceil(.776*(second-1)))/24,-22)
+    if "15-10" in rows:
+        from math import ceil
+        hit("15-10","stamp",ceil(.594*(round(shot("15-10",1,2)*24)-1))/24,-25)
     hit('10-01','bell',.17,-29)
     for key in ('12-08','12-10','12-13'):hit(key,'tap',.33,-26)
     if '16-02' in rows:hit('16-02','tap',shot('16-02',2,3),-22)

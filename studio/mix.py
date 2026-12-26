@@ -34,7 +34,7 @@ def load(cues,name):
     p=cues/(name+'.wav')
     return read(p if p.exists() else p.with_suffix('.flac'))
 def retime(x,length):
-    # Preserve pitch when VOICEVOX speed was changed. Only retime the score.
+    # Preserve pitch when narration speed was changed. Only retime the score.
     if len(x)<length or len(x)>1.12*length and length>14*SR:
         factor=(len(x)-.25*SR)/length
         # Keep each atempo stage within its pitch-preserving range for 0.5–2.0 speech.
