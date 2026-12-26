@@ -262,7 +262,7 @@ function uiCheck(x,y,r=23,co=leaf) {
 
 function displayPhone(n,what='consent') {
   const press=n.startsWith('press'),k=+n.at(-1)
-  filmStill(n,0,0,W,607,.5,press ? 0.115 : 0.52)
+  filmStill(press ? "press0" : n,0,0,W,607,.5,press ? 0.115 : 0.52)
   const cx=640
 
   function button(label,y,shade=leaf) {
@@ -323,7 +323,7 @@ function displayPhone(n,what='consent') {
     txt('キャンセル',cx,535,22,navy,208)
   }
   // 指先をボタンの上に重ねる。
-  if (press&&k===2)frontFinger(n)
+  if (press) tapGesture(k)
 }
 
 function laptop(n,title,primary,rows,foot,mode=0) {
@@ -358,25 +358,87 @@ function runSteps(x,y,n,co) {
   O(x+j*64,y,18,'#fdcf80',co,3)
 }
 
-function frontFinger(n) {
-  let z=W/826,ty=(941/2-10-607/z)*.115+5;
-  c.save()
-  c.scale(z,z);
-  c.translate(-5,-(ty+470.5));
+// 各レイヤーを元の比率のまま動かす。画面と手は別々に描く。
+function tapGesture(k) {
+  if (k !== 1 && k !== 2) return;
+  const reach = k === 1 ? ease((fraction-.12)/.88) : 1-ease((fraction-.14)/.69);
+  const x = mix(292,626,reach);
+  const y = mix(702,440,reach) - Math.sin(Math.PI*reach)*38;
+  c.save();
+  c.shadowColor = '#53261532';
+  c.shadowOffsetY = 5 + (1-reach)*14;
+  c.shadowBlur = 4 + (1-reach)*6;
+  c.drawImage(art.gestures,1090,0,1082,724,x-1010*.56,y-84*.56,1082*.56,724*.56);
+  c.restore();
+}
+
+// 封蝋の接地時刻を効果音と共有。予備動作、加速、押し込み、離す動作。
+function stamp(keys) {
+  const contact = keys[2][0];
+  const t = fraction-contact;
+  const lift = ease((t+.39)/.19);
+  const fall = clamp((t+.20)/.20);
+  const rise = ease((t-.052)/.16);
+  const press = ease((t+.02)/.055);
+  const x = 611, y = 526;
+  c.drawImage(art.writingDesk,0,0,1280,610);
+  const height = 113+20*lift-133*fall*fall + 149*rise;
+  const cx = x-9*(1-lift)-13*rise;
+  const cy = y-height-9+6*press;
+  c.save();
+  c.translate(x,y);
   c.beginPath();
-  c.moveTo(308,820);
-  c.lineTo(341,796);
-  c.lineTo(372,778);
-  c.lineTo(398,761)
-  c.bezierCurveTo(424,747,433,767,410,791)
-  c.lineTo(377,816);
-  c.lineTo(355,831);
-  c.lineTo(324,863);
-  c.lineTo(292,883);
-  c.closePath();
-  c.clip()
-  c.drawImage(art.press,0,0);
-  c.restore()
+  c.ellipse(2,5,65+22*press,28+12*press,0,0,2*Math.PI);
+  paint('#9b4441','#833734',3);
+  c.beginPath();
+  c.ellipse(0,0,64+21*press,26+12*press,0,0,2*Math.PI);
+  paint('#c35449','#8d3838',3);
+  if (press > .5) {
+    c.beginPath(); c.ellipse(0,0,69,30,0,0,2*Math.PI);
+    paint('#a73e3d','#ed8871',3);
+    c.rotate(-.43);
+    L(-36,0,39,0,'#ffda90',2);
+    for(let i=-21;i<=27;i+=12) for(const d of [-1,1]) {
+      c.beginPath(); c.ellipse(i,6*d,8,3,d*.62,0,2*Math.PI);
+      paint('#ffe295');
+    }
+  }
+  c.restore();
+  c.save();
+  c.shadowColor = '#66301c30';
+  c.shadowOffsetY = 4+height*.095;
+  c.shadowBlur = 4+height*.075;
+  c.drawImage(art.gestures,0,0,1050,724,cx-883*.735,cy-607*.735,1050*.735,724*.735);
+  c.restore();
+}
+
+// 真上から見た交換。奥と手前で経路を分け、両方が止まってから手を離す。
+function exchangePaint(keys) {
+  const reach = ease((fraction-.055)/(keys.at(-1)[0]-.055));
+  const pass = Math.sin(Math.PI*reach);
+  fill(0,0,W,607,'#ecc9a9');
+  for(let i=0;i<86;i++) {
+    const y=i*7.3;
+    L(0,y,W,y+3*Math.sin(i*2),'#a35e3419',.5+i%3*.5);
+  }
+  function glass(right,x,y) {
+    c.save();
+    c.shadowColor='#69391859';
+    c.shadowBlur=5+7*pass;
+    c.shadowOffsetY=12+pass*11;
+    c.shadowOffsetX=5;
+    const s=.95, anchor=right?293:795;
+    c.drawImage(art.glasses,right?1086:0,0,1086,724,x-anchor*s,y-184*s,1086*s,724*s);
+    c.restore();
+  }
+  glass(false,mix(302,836,reach),mix(253,213,reach)-85*pass);
+  glass(true,mix(979,390,reach),mix(361,381,reach)+84*pass);
+}
+
+function detail(subject) {
+  const y = { envelope: 3, glasses: 474 }[subject];
+  if (y === undefined) throw Error('不明な手元のカット '+subject);
+  c.drawImage(art.details,347,y,978,464,0,0,W,607);
 }
 
 function paintDiagram(phase,k) {
@@ -456,13 +518,21 @@ function stepDiagram(i,k) {
   }
 }
 
+// Preserve the lead-in and let the last pose settle before the explanatory cut.
 function acting(name, fy, keys) {
-  // 交換や受け渡しの作画を、音声に合わせたカット内の相対位置で切り替える。
-  let current = 0;
-  for (const [progress, cell] of keys) {
-    if (fraction >= progress) current = cell;
+  if (name==='sign') return stamp(keys);
+  if (name==='mix') return exchangePaint(keys);
+  const end = keys.at(-1)[0];
+  const span = min(.64, max(.4, end-keys[1][0]+.24));
+  const begin = clamp(keys[1][0]-.16,.12,.84-span);
+  const phase = clamp((fraction-begin)/span)*(keys.length-1);
+  const i = floor(phase);
+  panel(name+keys[i][1],fy);
+  if (i+1<keys.length) {
+    fade(ease((phase-i-.27)/.46));
+    panel(name+keys[i+1][1],fy);
+    done();
   }
-  panel(name + current, fy);
 }
 
 // 左にパンの看板、右に箱の看板。説明の途中で左右を入れ替えない。
@@ -538,6 +608,11 @@ function counter(role, stage, symbol, value, detail) {
   c.roundRect(x, y, w, h, 22);
   c.clip();
   pic(frames[index], x, y, w, h);
+  if (index+1<frames.length) {
+    fade(ease((elapsed-.36*index-.18)/.18));
+    pic(frames[index+1], x, y, w, h);
+    done();
+  }
   if (role === 'authorization' && stage === 'issue') authorizationSign(x, y, w, h);
   c.restore();
   R(x, y, w, h, 22, null, '#b799793e', 2);
@@ -561,7 +636,7 @@ function counter(role, stage, symbol, value, detail) {
 
 const draw = {
   counterPair, counter,
-  panel, acting, strip, dip, flow, twin, folio, booking,
+  panel, acting, detail, strip, dip, flow, twin, folio, booking,
   paintDiagram, stepDiagram, displayPhone, laptop
 };
 const groupNames = ['注文', '通信', '連携', '委任', '権限', '保護', '復習'];
@@ -618,8 +693,8 @@ function hud(cut, frame, total) {
     tx(name, x, 41, 17, index === group ? '#255a56' : index < group ? '#47756c' : '#666476', 42);
   });
   if (cut.credit) {
-    R(922, 566, 332, 34, 12, '#fffcf4ef');
-    tx('音声　VOICEVOX:四国めたん', 1088, 583, 20, ink, 312);
+    R(686, 566, 568, 34, 12, '#fffcf4ef');
+    tx('音声　Style-Bert-VITS2 ・ つくよみちゃんコーパス（CV.夢前黎）', 970, 583, 18, ink, 550);
   }
   fill(0, 607, W, 113, '#fffcf4');
   fill(0, 607, W, 4, '#d9ded7');

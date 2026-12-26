@@ -28,7 +28,7 @@ class StudyTests(unittest.TestCase):
             self.assertNotRegex(line.speech, "[A-Za-z]", line.key)
 
     def test_art(self):
-        used = {"tokens", "links", "cast"}
+        used = {"tokens", "links", "cast", "gestures", "writingDesk", "glasses", "details"}
         for line in self.lines:
             for op in line.shots:
                 if op[0] == "counter":
@@ -42,13 +42,16 @@ class StudyTests(unittest.TestCase):
                     used.add("robot")
                     self.assertIn(op[1], ("orders", "inventory", "both"))
                 elif op[0] == "acting":
-                    used.add(op[1])
+                    if op[1] not in ("mix", "sign"):
+                        used.add(op[1])
                     self.assertEqual(op[-1][0][0], 0)
                     self.assertEqual(op[-1], sorted(op[-1]))
                 elif op[0] in ("panel", "folio", "displayPhone", "laptop", "twin"):
                     for key in op[1:3 if op[0] == "twin" else 2]:
                         self.assertRegex(key, r"^[a-z]+[0-3]$")
                         used.add(key[:-1])
+        # 旧原画も比較用に保持する。
+        used.update({"mix", "sign"})
         self.assertEqual(used, {p.stem for p in (ROOT / "assets").glob("*.webp")})
         for name in used:
             with (ROOT / "assets" / (name + ".webp")).open("rb") as f:
