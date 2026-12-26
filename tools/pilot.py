@@ -1,0 +1,96 @@
+"""Generate one frame-ready WAV per line from the ver1 generator."""
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from common import BUILD, RATE, cached_audio, select, selection
+
+GENERATOR = ("ayousanz/style-bert-vits2-pretrained-model-ver1", "G_0.pth",
+             "c236e6904b35f967f3158720e2566c11d7f594f3e2f6e1427d1baae12f6e58df")
+STYLE = ("ayousanz/tsukuyomi-chan-style-bert-vits2-model", "style_vectors.npy",
+         "c3b8cda77c40697e8548eea0fa74bcf6bd107703fd9bb07acd4d169a6858a57b")
+BERT = "ku-nlp/deberta-v2-large-japanese-char-wwm"
+
+
+def download(repo, name, digest):
+    folder = BUILD / "models"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    if not path.exists():
+        subprocess.run(["curl", "-fLsS", "--retry", "4", "--max-time", "420",
+                        f"https://huggingface.co/{repo}/resolve/main/{name}",
+                        "-o", str(path.with_suffix(".part"))], check=True)
+        path.with_suffix(".part").replace(path)
+    with path.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != digest:
+            raise ValueError(f"重みの SHA-256 不一致 {path}")
+    return path
+
+
+def load():
+    import numpy as np
+    import torch
+    from safetensors.torch import save_file
+    from style_bert_vits2.constants import Languages
+    from style_bert_vits2.models.hyper_parameters import HyperParameters
+    from style_bert_vits2.models.infer import get_net_g, infer
+    from style_bert_vits2.nlp import bert_models
+
+    hp = HyperParameters(version="2.0-JP-Extra")
+    hp.data.use_jp_extra = True
+    # The pretraining safetensors distribution omits emb_g. Keep the original
+    # single speaker from ver1 and discard the optimizer before loading BERT.
+    weights = torch.load(download(*GENERATOR), weights_only=True, map_location="cpu")["model"]
+    if tuple(weights["emb_g.weight"].shape) != (1, 512):
+        raise ValueError("ver1 の話者情報が不正です")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "ver1.safetensors"
+        save_file({k: v.contiguous() for k, v in weights.items()}, path)
+        model = get_net_g(str(path), hp.version, "cpu", hp)
+        if set(model.state_dict()) != set(weights) or not torch.equal(
+                model.emb_g.weight, weights["emb_g.weight"]):
+            raise ValueError("ver1 の重みが一致しません")
+        del weights
+    style = np.load(download(*STYLE), allow_pickle=False)[0].astype("f")
+    if style.shape != (256,) or not np.isfinite(style).all():
+        raise ValueError("スタイル設定が不正です")
+    bert_models.load_model(Languages.JP, BERT)
+    bert_models.load_tokenizer(Languages.JP, BERT)
+
+    from common import read_script
+    from scipy.io.wavfile import write
+    for row in read_script():
+        if row.key not in ("01-01","03-05","06-29","07-10","09-11"):continue
+        for name,noise,w,sdp,mult,slow in [
+            ("smooth",.20,.28,0,1.,1.14),("clear",.42,.48,.1,1.4,1.2),
+            ("native",.65,.8,.2,1.,1.),("calm",.34,.25,0,.65,1.05)]:
+            torch.manual_seed(128)
+            y=infer(row.speech,style*mult,sdp,noise,w,slow,0,Languages.JP,hp,model,"cpu")
+            print(name,row.key,len(y)/44100)
+            write(name+row.key+".wav",RATE,master(y,44100))
+def master(audio, sr):
+    import numpy as np
+    from scipy.signal import resample_poly, butter, sosfilt
+    if audio.ndim != 1 or len(audio) < sr//5 or not np.isfinite(audio).all():
+        raise ValueError("合成音声を確認してください")
+    x = resample_poly(audio, RATE, sr)
+    x = sosfilt(butter(2, 65, fs=RATE, btype="highpass", output="sos"), x)
+    loud = np.flatnonzero(np.abs(x) > .007)
+    if not loud.size:
+        raise ValueError("無音です")
+    x = x[max(0, loud[0]-RATE//12):loud[-1]+RATE//8]
+    # Keep final fricatives, match voiced energy and soften exceptional peaks.
+    rms = np.sqrt(np.mean(x*x))
+    x *= min(.059/rms, .82/np.abs(x).max())
+    x = .59*np.tanh(x/.59)
+    ramp = np.sin(np.linspace(0, np.pi/2, RATE//125))**2
+    x[:len(ramp)] *= ramp
+    x[-len(ramp):] *= ramp[::-1]
+    return np.rint(np.pad(x, (960, 1680))*32767).astype("<i2")
+
+
+load()
