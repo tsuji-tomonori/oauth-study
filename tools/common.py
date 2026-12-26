@@ -38,7 +38,7 @@ class Line:
 
     @property
     def digest(self):
-        data = [self.speech, SPEAKER, STYLE, RATE] if VOICE == "metan" else [self.speech, VOICE, RATE, "v1"]
+        data = [self.speech, SPEAKER, STYLE, RATE] if VOICE == "metan" else [self.speech, VOICE, RATE, "v2"]
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
@@ -67,6 +67,16 @@ def read_script(source=SOURCE):
         keys.add(key)
         speech = pattern.sub(lambda m: words[m[0]], text)
         speech = re.sub(r'[\s「」]', "", speech)
+        if VOICE != "metan":
+            # Separating every digit can merge the adjacent fives or add
+            # long pauses. These spellings were auditioned for each voice.
+            ed = ("デンシ署名の一例として、エドニーゴーゴーイチキュー"
+                  if VOICE == "pocket" else "電子署名の一例として、エドにーごーごーいちきゅう")
+            speech = speech.replace("電子署名の一例として、エド、に、ご、ご、いち、きゅう", ed)
+            speech = speech.replace("エス、に、ご、ろく", "エスニーゴーロク")
+            speech = speech.replace("いってんさん", "イッテンサン")
+            if chapter in (9, 13):
+                speech = speech.replace("印", "しるし")
         lines.append((key, chapter, title, number, text, speech))
     if chapter != 16 or not number or keys != set(board):
         raise ValueError(f"台本と全16章の絵コンテが一致しません。差分 {keys ^ set(board)}")

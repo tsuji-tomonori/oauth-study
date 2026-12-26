@@ -34,3 +34,34 @@ print(json.dumps([CREDIT, [l.text for l in rows], [l.digest for l in rows]]))
             self.assertEqual(len(SAMPLE), 6)
         finally:
             sys.path.pop(0)
+
+class SpacingTests(unittest.TestCase):
+    def test_breath_and_consonants(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('NumPy is installed in the audio environment')
+        from tools.pause import shorten_gaps
+        sound = np.ones(2400) * .1
+        normal = np.r_[sound, np.zeros(12000), sound]
+        np.testing.assert_array_equal(shorten_gaps(normal, 24000), normal)
+        long_pause = np.r_[sound, np.zeros(36000), sound]
+        result = shorten_gaps(long_pause, 24000)
+        self.assertAlmostEqual(len(result)/24000, .83, places=2)
+        np.testing.assert_array_equal(result[:2400], sound)
+        np.testing.assert_array_equal(result[-2400:], sound)
+
+class TechnicalReadingsTests(unittest.TestCase):
+    def test_digits_and_mark(self):
+        from unittest.mock import patch
+        from tools import common
+        for voice in MODELS:
+            with patch.object(common, 'VOICE', voice):
+                lines = {x.key: x for x in common.read_script()}
+                self.assertIn('Ed25519', lines['14-02'].text)
+                if voice == 'metan':
+                    self.assertIn('に、ご、ご、いち、きゅう', lines['14-02'].speech)
+                    continue
+                self.assertIn('エスニーゴーロク', lines['09-06'].speech)
+                self.assertIn('しるし', lines['09-06'].speech)
+                self.assertIn('ゴーゴー' if voice=='pocket' else 'ごーごー', lines['14-02'].speech)
