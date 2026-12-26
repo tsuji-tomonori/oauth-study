@@ -12,10 +12,11 @@ path=Path("G_0.safetensors")
 hp=HyperParameters()
 with safe_open(path,framework='pt') as f:
     if "enc_p.ja_bert_proj.weight" in f.keys(): hp.version="2.0"
-    hp.data.n_speakers=f.get_tensor("emb_g.weight").shape[0]
+    hp.data.n_speakers=1; print([k for k in f.keys() if "emb" in k])
     print(hp.version,hp.data.n_speakers)
 model=TTSModel(path,hp,np.zeros((1,256),dtype=np.float32),device="cpu")
 model.load()
+with torch.no_grad():model.net_g.emb_g.weight.zero_()
 bert="ku-nlp/deberta-v2-large-japanese-char-wwm"
 bert_models.load_model(Languages.JP,bert)
 bert_models.load_tokenizer(Languages.JP,bert)
