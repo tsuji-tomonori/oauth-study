@@ -9,6 +9,11 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+if __package__:
+    from .narrators import VOICE, SHORT
+else:
+    from narrators import VOICE, SHORT
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 SOURCE = ROOT / "script"
@@ -17,7 +22,7 @@ FPS = 24
 SAMPLES_PER_FRAME = RATE // FPS
 SPEAKER = "四国めたん"
 STYLE = "ノーマル"
-CREDIT = "VOICEVOX:" + SPEAKER
+CREDIT = SHORT[VOICE]
 
 
 @dataclass(frozen=True)
@@ -33,7 +38,7 @@ class Line:
 
     @property
     def digest(self):
-        data = [self.speech, SPEAKER, STYLE, RATE]
+        data = [self.speech, SPEAKER, STYLE, RATE] if VOICE == "metan" else [self.speech, VOICE, RATE, "v1"]
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
