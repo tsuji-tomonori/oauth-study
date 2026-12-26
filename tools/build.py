@@ -56,7 +56,7 @@ def plan(lines, out, *, preview=False, build=BUILD):
                 cuts.append(dict(id=row.key, chapter=row.chapter, title=row.title,
                                  number=row.number, count=row.count, text=row.text,
                                  start=pos + start, frames=end - start, op=op,
-                                 credit=i == 0 or last))
+                                 credit=CREDIT if i == 0 or last else None))
             subtitles.append(f"{i+1}\n{timestamp(pos)} --> {timestamp(pos+frames)}\n{row.text}\n\n")
             pos += frames
             chapters[-1]["end"] = pos
