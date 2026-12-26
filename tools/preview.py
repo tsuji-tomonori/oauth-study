@@ -5,14 +5,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 import wave
-from audition import SAMPLE,MODELS
+from audition import SAMPLE
 from common import RATE, read_pcm
 
-CREDITS = {
-    'pocket': 'Pocket TTS Japanese CC (takuma104) / Pocket TTS (Kyutai) · CC BY 4.0 · https://huggingface.co/takuma104/pocket-tts-ja-cc · https://huggingface.co/kyutai/pocket-tts · https://creativecommons.org/licenses/by/4.0/',
-    'irodori': 'Irodori-TTS v5 Small MF (Aratako) · https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF',
-    'metan': 'VOICEVOX:四国めたん'
-}
+from narrators import CREDITS, MODELS
 
 
 def preview(model, source, dest):

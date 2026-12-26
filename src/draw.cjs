@@ -694,7 +694,7 @@ function hud(cut, frame, total) {
   });
   if (cut.credit) {
     R(686, 566, 568, 34, 12, '#fffcf4ef');
-    tx('音声　VOICEVOX:四国めたん', 1088, 583, 20, ink, 312);
+    tx('音声　' + cut.credit, 970, 583, 19, ink, 550);
   }
   fill(0, 607, W, 113, '#fffcf4');
   fill(0, 607, W, 4, '#d9ded7');

@@ -1,24 +1,58 @@
-name: ナレーションの試聴
+name: 3種類のナレーションで全編を生成
 on:
   push:
-    branches: [feature/voices]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  sample:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[voice-set]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: FFmpeg・日本語フォント・描画ライブラリを準備
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+          npm ci --no-audit --no-fund
+      - name: 台本・音声処理・カットを検査
+        run: |
+          python -m unittest discover -s tests -v
+          python tools/build.py --check
+      - name: 話者ごとに分割
+        id: plan
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          counts = {'irodori': 8, 'metan': 3, 'pocket': 3}
+          print('matrix='+json.dumps([dict(voice=k,part=i,parts=n) for k,n in counts.items() for i in range(n)]))
+          PY
+  speech:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        voice: [irodori]
+        include: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     env:
       HF_HUB_DISABLE_XET: '1'
       HF_HUB_DOWNLOAD_TIMEOUT: '360'
       PYTHONUNBUFFERED: '1'
       OMP_NUM_THREADS: '3'
-      VOICE: ${{ matrix.voice }}
+      OAUTH_VOICE: ${{ matrix.voice }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -26,6 +60,7 @@ jobs:
           sparse-checkout: |
             tools
             script
+            voices
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
@@ -38,13 +73,13 @@ jobs:
           persist-credentials: false
       - name: 音声モデルを準備
         run: |
-          case "$VOICE" in
+          case "$OAUTH_VOICE" in
             metan)
               docker run -d --name voicevox -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
               curl -fsS --retry 60 --retry-all-errors --retry-delay 2 http://127.0.0.1:50021/version ;;
             pocket)
               pip install -q uv
-              uv pip install --system --torch-backend cpu 'pocket-tts>=3.3.0' scipy ;;
+              uv pip install --system --torch-backend cpu 'pocket-tts==4.0.1' scipy ;;
             irodori)
               sudo apt-get update -qq
               sudo apt-get install -y -qq ffmpeg
@@ -52,12 +87,117 @@ jobs:
               (cd iro && uv sync --frozen --extra cpu && uv pip install scipy)
               echo "$PWD/iro/.venv/bin" >> "$GITHUB_PATH" ;;
           esac
-      - name: 共通台本を合成
-        run: python tools/audition.py "$VOICE"
+      - name: 文ごとに合成
+        run: python tools/audition.py "$OAUTH_VOICE" --part ${{ matrix.part }} --parts ${{ matrix.parts }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
         with:
-          name: preview-${{ matrix.voice }}
-          path: build/
-          if-no-files-found: warn
+          name: stems-${{ matrix.voice }}-${{ matrix.part }}
+          path: build/voice/
+          if-no-files-found: error
           retention-days: 2
+          overwrite: true
+
+  render:
+    needs: speech
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [metan, pocket, irodori]
+    env:
+      OAUTH_VOICE: ${{ matrix.voice }}
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: FFmpeg・日本語フォント・描画ライブラリを準備
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+          npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: stems-${{ matrix.voice }}-*
+          path: build/voice
+          merge-multiple: true
+      - name: 試聴と動画の生成・検査
+        run: |
+          python -m pip install -r studio/requirements.txt
+          bash tools/pack_voice.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: video-${{ matrix.voice }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: render
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: video-*
+          path: public
+          merge-multiple: true
+      - name: 試聴用 MP3 と全編 ZIP を公開
+        working-directory: public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="voices-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
+          echo '## パン屋で学ぶ OAuth 2.0' > notes.md
+          echo '同じ6文をBGMなしで聴き比べてください。各ZIPに全16章のMP4、字幕、章情報、検査結果とクレジットが入っています。' >> notes.md
+          echo >> notes.md
+          echo '| ナレーション | 試聴 | 全編 |' >> notes.md
+          echo '| --- | --- | --- |' >> notes.md
+          for voice in pocket irodori metan; do
+            zip="oauth-study-$voice.zip"
+            mp3="oauth-$voice.mp3"
+            case "$voice" in
+              pocket) name='Pocket TTS Japanese CC' ;;
+              irodori) name='Irodori-TTS v5 Small MF' ;;
+              metan) name='VOICEVOX:四国めたん'; zip=oauth-study.zip ;;
+            esac
+            unzip -t "$zip"
+            unzip -p "$zip" credit.txt | grep -F "$name"
+            test -s "$mp3"
+            echo "| $name | [MP3]($base/$mp3) | [動画 ZIP]($base/$zip) |" >> notes.md
+          done
+          echo >> notes.md
+          echo 'Pocket TTS Japanese CC (takuma104) / Pocket TTS (Kyutai) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [日本語版](https://huggingface.co/takuma104/pocket-tts-ja-cc) · [原版](https://huggingface.co/kyutai/pocket-tts)' >> notes.md
+          echo >> notes.md
+          echo 'Irodori-TTS v5 Small / Small MF (Aratako) · VOICEVOX:四国めたん · BGM・効果音・環境音 OpenAI Sound · 追加作画 OpenAI ImageGen' >> notes.md
+          sha256sum *.mp3 *.zip > SHA256SUMS
+          gh release create "$tag" *.zip *.mp3 SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "パン屋で学ぶ OAuth 2.0 ｜ 3種類の音声で聴き比べ" \
+            --notes-file notes.md --latest
+          echo "BASE=$base" >> "$GITHUB_ENV"
+      - name: ログインせずに6ファイルを再取得して検証
+        working-directory: public
+        run: |
+          set -euo pipefail
+          mkdir verified
+          cd verified
+          while read -r digest file; do
+            curl -q -fsSL --retry 6 --retry-all-errors --retry-delay 4 "$BASE/$file" -o "$file"
+          done < ../SHA256SUMS
+          sha256sum -c ../SHA256SUMS
+          curl -q -fsSL --retry 5 --retry-all-errors "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/oauth-study.zip" -o latest.zip
+          cmp latest.zip oauth-study.zip

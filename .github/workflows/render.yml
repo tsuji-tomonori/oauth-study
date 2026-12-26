@@ -51,6 +51,7 @@ permissions:
 
 jobs:
   render:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[voice-set]')
     outputs:
       artifact_id: ${{ steps.video.outputs.artifact-id }}
       chapter: ${{ steps.scope.outputs.chapter }}

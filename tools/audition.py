@@ -1,7 +1,6 @@
 """Create narration stems for three versions of the OAuth lesson."""
 import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,9 +8,9 @@ import time
 import wave
 
 from common import BUILD, RATE, read_script
+from narrators import MODELS, VOICE
 
 SAMPLE = ('07-09', '07-10', '08-01', '08-02', '08-09', '08-10')
-MODELS = ('metan', 'pocket', 'irodori')
 
 
 def pocket():
@@ -31,15 +30,9 @@ def pocket():
 
 def irodori():
     clip = BUILD/'guide.wav'
-    if not clip.exists():
-        # Generate the synthetic speaker with v5 Small. The MF student can
-        # follow its audio but does not implement voice captions.
-        subprocess.run([sys.executable,'iro/infer.py','--hf-checkpoint','Aratako/Irodori-TTS-v5-Small',
-            '--seed','104','--num-steps','24','--voice-caption',
-            '標準語を話す二十代後半の女性。透明感があり、明るすぎず温かい中音域。滑舌がよく、雑音のないスタジオ収録。',
-            '--style-caption','落ち着いた研修動画のナレーション。聞き取りやすい速さで、語尾まで明瞭に、自然な抑揚で説明する。',
-            '--text','今日は、パン屋さんを例に、アプリとお店の連携について考えます。履歴を読むことと、注文を増やすことは別の操作です。では、どんな仕組みで区別するのでしょうか。',
-            '--output-wav',str(clip)],check=True)
+    # Use the identical synthetic v5 Small speaker for every CPU worker.
+    subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i',
+                    'voices/guide.flac', str(clip)], check=True)
     sys.path.insert(0, str(Path('iro').resolve()))
     import infer
     from irodori_tts.inference_runtime import InferenceRuntime, RuntimeKey, SamplingRequest
@@ -84,7 +77,11 @@ def main():
     p.add_argument('--part', type=int)
     p.add_argument('--parts', type=int, default=1)
     args = p.parse_args()
+    if args.model != VOICE:
+        p.error("OAUTH_VOICE must match the requested voice")
     rows = read_script()
+    if args.part is not None and not 0 <= args.part < args.parts:
+        p.error("invalid shard")
     if args.part is None:
         rows = [r for r in rows if r.key in SAMPLE]
         assert tuple(r.key for r in rows) == SAMPLE
@@ -103,7 +100,15 @@ def main():
         if args.model == 'metan':
             engine.generate(row)
         else:
-            data = pcm(*synth(row.speech, 5100+int(row.key.replace('-', ''))))
+            seed = 5100 + int(row.key.replace('-', ''))
+            for retry in range(3):
+                data = pcm(*synth(row.speech, seed + retry * 10000))
+                seconds = len(data) / (2 * RATE)
+                if .088 * len(row.speech) < seconds < .31 * len(row.speech) + .45:
+                    break
+                print(row.key, '音声の長さを再確認', seconds)
+            else:
+                raise ValueError(f'{row.key} の合成時間が異常です')
             with wave.open(str(path.with_suffix('.wav')), 'wb') as w:
                 w.setparams((1,2,RATE,0,'NONE','NONE'))
                 w.writeframes(data)

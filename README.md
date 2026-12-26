@@ -1,8 +1,8 @@
 # パン屋で学ぶ OAuth 2.0
 
-**[全16章の動画をダウンロード（ZIP）](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study.zip)**　·　[章別の動画と過去の版](https://github.com/tsuji-tomonori/oauth-study/releases)
+[動画と試聴版の一覧](https://github.com/tsuji-tomonori/oauth-study/releases)
 
-GitHub へのログインは不要です。ZIP を展開し、`oauth-study.mp4` を再生してください。リリースページから選ぶ場合は、Assets の `oauth-study.zip` に動画が入っています。
+GitHub へのログインは不要です。ZIP を展開し、`oauth-study.mp4` を再生してください。リリースページから選ぶ場合は、Assets から聴きたい声の ZIP を選べます。
 
 家計簿アプリに注文履歴の読み取りを許可すると、パンの追加注文もできるのでしょうか。
 
@@ -10,7 +10,23 @@ GitHub へのログインは不要です。ZIP を展開し、`oauth-study.mp4` 
 
 [台本を読む](script/narration.txt)　·　[絵コンテを見る](script/storyboard.json)　·　[音声を作る](tools/voicevox.py)　·　[動画を作る](tools/build.py)
 
-## GitHub Actions で動画を生成する
+## 同じ場面を3種類の声で聴き比べる
+
+下の試聴版では、第7章と第8章から6文を抜き出しました。BGMと効果音を外し、音量を約−18 LUFSにそろえています。動画では話す速さに合わせて字幕、作画、BGM、効果音を個別に同期します。
+
+| 声 | 約30秒の試聴 | 全16章の動画 |
+| --- | --- | --- |
+| Pocket TTS Japanese CC | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-pocket.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study-pocket.zip) |
+| Irodori-TTS v5 Small MF | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-irodori.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study-irodori.zip) |
+| VOICEVOX:四国めたん（ノーマル） | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-metan.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study.zip) |
+
+[3種類のナレーションで全編を生成](https://github.com/tsuji-tomonori/oauth-study/actions/workflows/voices.yml) を `main` で実行すると、3種類をまとめて公開します。コミットメッセージに `[voice-set]` を含む `main` へのプッシュでも実行できます。別ブランチからは公開しません。各ZIPを別のフォルダに展開してください。従来の `oauth-study.zip` は四国めたん版です。
+
+- [Pocket TTS Japanese CC](https://huggingface.co/takuma104/pocket-tts-ja-cc)（takuma104）は [Pocket TTS](https://huggingface.co/kyutai/pocket-tts)（Kyutai）を日本語向けに調整したモデルです。重みは [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) です。重みを変更せず、付属の合成話者 `female_03` を使用しています。
+- [Irodori-TTS v5 Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)（Aratako）で説明役の声を文章から生成し、その声を [Small MF](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF) に渡して全編を合成します。実在人物の音声は参照していません。
+- VOICEVOX:四国めたんの単独版や特定の章だけを生成する場合は次の手順を使ってください。
+
+## 四国めたん版を単独で生成する
 
 PC に制作環境を用意しなくても、GitHub 上で四国めたんのナレーション、章ごとの BGM、効果音、強調字幕付きの動画を生成できます。
 
