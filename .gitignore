@@ -16,6 +16,7 @@
 *.gif
 *.wav
 *.flac
+!/studio/cues/*.flac
 *.aac
 *.mp3
 *.m4a

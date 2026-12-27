@@ -9,7 +9,28 @@ from titles import HERE,TERMS
 SR=48000
 SPF=2000
 HOP=2400
-ORDER=['c01','c02','c03','c04','c05','c06a','c06b']+['c%02d'%i for i in range(7,17)]
+# First narration line of each movement, matching Sound file and gain trim in dB.
+CUES = {
+    "01-01": ("c01", 1.2),
+    "02-01": ("c02", .1),
+    "03-01": ("c03a", .2),
+    "03-11": ("c03b", -.3),
+    "03-21": ("c03c", .1),
+    "04-01": ("c04", -.6),
+    "05-01": ("c05", .3),
+    "06-01": ("c06a", .1),
+    "06-13": ("c06b", -.3),
+    "07-01": ("c07", .1),
+    "08-01": ("c08", .2),
+    "09-01": ("c09", -.2),
+    "10-01": ("c10", -.4),
+    "11-01": ("c11", .1),
+    "12-01": ("c12", -.5),
+    "13-01": ("c13", .2),
+    "14-01": ("c14", -.4),
+    "15-01": ("c15", -.6),
+    "16-01": ("c16", 1.2),
+}
 # Stereo loudness measurement at 48 kHz. R128 weighting, 50 ms power windows.
 K=np.array([[1.53512486,-2.69169619,1.19839281,1,-1.69065929,.73248077],
             [1,-2,1,1,-1.99004745,.99007225]])
@@ -33,52 +54,53 @@ def read(path):
 def load(cues,name):
     p=cues/(name+'.wav')
     return read(p if p.exists() else p.with_suffix('.flac'))
-def retime(x,length):
-    # Preserve pitch when narration speed was changed. Only retime the score.
-    if len(x)<length or len(x)>1.12*length and length>14*SR:
-        factor=(len(x)-.25*SR)/length
-        # Keep each atempo stage within its pitch-preserving range for 0.5–2.0 speech.
-        if factor > 0:
-            filters=[]
-            while factor < .5:
-                filters.append('atempo=0.5')
-                factor *= 2
-            while factor > 2:
-                filters.append('atempo=2')
-                factor /= 2
-            filters.append(f'atempo={factor:.8f}')
-            x=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-f','f32le','-ar','48000','-ac','2','-i','-','-af',','.join(filters),'-f','f32le','-'],input=x.tobytes()),dtype='<f4').reshape(-1,2).copy()
-    if len(x)+SR//3<length:raise ValueError('音源長が不足しています。話速または選曲を確認してください。')
+def retime(x, length):
+    """Fit the whole phrase, including the cadence, to the narration cut."""
+    if length <= 0 or not len(x):
+        raise ValueError("音源と再生区間には正の長さが必要です")
+    if len(x) == length:
+        return x
+    # For a short --limit preview, play only the opening of the cue.
+    if length < 14 * SR and len(x) > 3 * length:
+        return x[:length]
+    # Small frame-rounding differences only affect the reverb tail.
+    if abs(len(x) - length) > SPF:
+        factor = len(x) / length
+        filters = []
+        while factor < .5:
+            filters.append("atempo=0.5")
+            factor *= 2
+        while factor > 2:
+            filters.append("atempo=2")
+            factor /= 2
+        filters.append(f"atempo={factor:.10f}")
+        audio = sp.check_output([
+            "ffmpeg", "-nostdin", "-v", "error", "-f", "f32le", "-ar", str(SR),
+            "-ac", "2", "-i", "-", "-af", ",".join(filters), "-f", "f32le", "-"
+        ], input=x.astype("<f4", copy=False).tobytes())
+        x = np.frombuffer(audio, dtype="<f4").reshape(-1, 2)
+    # atempo works in windows. Compensate only its small rounding error.
+    if abs(len(x) - length) > SR // 6:
+        raise ValueError(f"伴奏の長さが再生区間と一致しません（{len(x)} / {length}）")
+    if len(x) < length:
+        return np.pad(x, ((0, length - len(x)), (0, 0)))
     return x[:length]
+
+
+def cue_ranges(rows):
+    """Return contiguous intervals in stereo sample frames for any chapter set."""
+    marks = [(v['i'] * SPF, *CUES[k]) for k, v in rows.items() if k in CUES]
+    end = list(rows.values())[-1]['j'] * SPF
+    if not marks or marks[0][0] != 0:
+        raise ValueError("冒頭の文に対応する曲がありません")
+    for (start, name, trim), stop in zip(marks, [m[0] for m in marks[1:]] + [end]):
+        yield name, start, stop, trim
+
+
 def score(rows,cues,n):
-    marks=[]
-    for k,v in rows.items():
-        if k.endswith('-01') or k=='06-13':
-            marks.append((v['i']*SPF,'c06b' if k=='06-13' else 'c06a' if k=='06-01' else 'c'+k[:2]))
     music=np.zeros((n,2),'f')
-    # Trim between per-chapter loudness normalization and voice ducking.
-    trims={'c01':1.7,'c02':.4,'c03':-.6,'c04':-3.2,'c05':.2,'c06a':-.8,'c06b':-.9,'c07':-1.0,'c08':-.3,'c09':-.3,'c10':.3,'c11':0,'c12':0,'c13':-.4,'c14':-1.1,'c15':-1.2,'c16':1.1}
-    for j,(pos,name) in enumerate(marks):
-        end=marks[j+1][0] if j+1<len(marks) else n
-        start=max(0,pos-int(.62*SR))
-        stop=min(n,end+int(.63*SR))
-        x=load(cues,name)
-        if name=='c01':x=x[:round(32*SR)]
-        # Skip pre-roll, shorten generated rests and fit the closing cadence.
-        if name=='c08': x=x[round(SR*2.31):]
-        if name=='c10': x=x[round(SR*1.95):]
-        if name=='c06a': x=x[:round(SR*59.3)]
-        if name=='c16': x=x[:round(SR*40.05)]
-        if name=='c12':
-            parts=[x[:round(23.95*SR)],x[round(24.96*SR):round(52.34*SR)],x[round(53.78*SR):]]
-            for part in parts:fade(part,.075,.075)
-            x=np.concatenate(parts)
-        if name in ('c09','c11','c13'):
-            a,b={'c09':(59.55,62.12),'c11':(66.8,69.1),'c13':(60.55,61.87)}[name]
-            left=x[:round(a*SR)]; right=x[round(b*SR):]
-            fade(left,0,.13);fade(right,.13,0)
-            x=np.concatenate([left,right])
-        x=retime(x,stop-start)
+    for name, start, stop, trim in cue_ranges(rows):
+        x = retime(load(cues, name), stop - start)
         # Reduce sub-bass rumble and leave the voice's consonants clear.
         x=sosfilt(butter(2,47,fs=SR,btype='highpass',output='sos'),x,axis=0).astype('f')
         x-=.24*sosfilt(butter(1,[950,4700],fs=SR,btype='bandpass',output='sos'),x,axis=0).astype('f')
@@ -88,10 +110,11 @@ def score(rows,cues,n):
         fluct=np.clip((baseline-long)*.72,-9,4.5)
         short=db(gaussian_filter1d(p,3))+fluct-baseline
         fluct-=gaussian_filter1d(np.maximum(maximum_filter1d(short,7)-3,0)*.79,3)
-        x*=curve(-33.4+trims[name]-baseline+fluct,len(x))[:,None]
-        fade(x,.32 if start==0 else 1.28,2.25 if end==n else 1.25)
-        music[start:start+len(x)]+=x
-        print(name,round(pos/SR,2),round(baseline,1),'->',round(db(levels(x).mean()),1),flush=True)
+        x*=curve(-32.2+trim-baseline+fluct,len(x))[:,None]
+        # The new cues have their own releases. Keep the first attack on the cut.
+        fade(x,.025,.25)
+        music[start:stop]=x
+        print(name,round(start/SR,2),round(baseline,1),'->',round(db(levels(x).mean()),1),flush=True)
     return music
 def mix(src,rows,cues,work,fx=True):
     n=list(rows.values())[-1]['j']*SPF
