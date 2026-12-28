@@ -1,8 +1,8 @@
 # パン屋で学ぶ OAuth 2.0
 
-**四国めたん版（全16章・25分59秒）**　[声だけの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228/oauth-study-metan-voice.mp4)　·　[BGM・効果音付きの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228/oauth-study-metan.mp4)　·　[約1分の試聴動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228/oauth-metan-sample.mp4)
+**四国めたん版（全16章・25分59秒）**　[声だけの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228-2/oauth-study-metan-voice.mp4)　·　[BGM・効果音付きの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228-2/oauth-study-metan.mp4)　·　[試聴動画（1分11秒）](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228-2/oauth-metan-sample.mp4)
 
-読み上げの速さ、間、強弱を句ごとに調整しました。「対になる」は「ついになる」、「送る側」は「おくるがわ」と読みます。両方の全編動画に同じ強調字幕とチャプターが付いています。
+読み上げの速さ、間、強弱を句ごとに調整しました。試聴動画では22秒から「対になる（ついになる）」、28秒から「送る側（おくるがわ）」「受け取る側（うけとるがわ）」、57秒から最後の問いと答えを確認できます。全編の2本には同じ強調字幕とチャプターが付いています。
 
 GitHub へのログインは不要です。[動画と試聴版の一覧](https://github.com/tsuji-tomonori/oauth-study/releases) の ZIP には、BGM 付きの `oauth-study.mp4` と字幕、章情報、音声検査結果、クレジットが入っています。
 
