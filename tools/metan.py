@@ -19,6 +19,7 @@ class Span(NamedTuple):
     start: int
     end: int
     focus: tuple[int, int] | None
+    lead: int = 0
 
 
 def breath_groups(phrases):
@@ -85,6 +86,7 @@ def direct(query, line):
     cursor = samples(query["prePhonemeLength"])
     groups = iter(breath_groups(query["accent_phrases"]))
     spans = []
+    previous = None
     for part in line.delivery:
         # Ed25519 の数字間など、辞書内の読点は句を区切る読点より短くする。
         inner = part.speech.rstrip("、。？").count("、")
@@ -106,7 +108,19 @@ def direct(query, line):
                 cursor += samples(breaks[i])
             positions.append(cursor)
         focus = (positions[stressed[0]], positions[stressed[-1] + 1]) if stressed else None
-        spans.append(Span(positions[0], cursor, focus))
+        # 「～を、ベアラー」の /b/ が休止後に「ウェ」に聞こえるのを防ぐ。
+        # 直前の「を」の母音を助走にして有声の閉鎖を作り、助走自体は balance で切る。
+        lead = 0
+        if previous and part.speech.startswith("ベアラー") and moras[0].get("consonant") == "b":
+            vowel, gap = previous
+            if vowel.get("vowel") == "o" and not vowel["consonant"] and gap["vowel_length"] >= .2:
+                lead = samples(.043)
+                seconds = lead * query["speedScale"] / RATE
+                gap["vowel_length"] -= seconds
+                head = next(p["moras"] for p in query["accent_phrases"] if p["moras"][0] is moras[0])
+                head.insert(0, dict(vowel, vowel_length=seconds))
+        spans.append(Span(positions[0], cursor, focus, lead))
+        previous = (moras[-1], pause) if pause is not None else None
         if pause is not None:
             # 休止の両端には、音素が弱くなる時間が約 40 ms ある。
             pause["vowel_length"] = max(.065, part.pause_ms / 1000 - .040)
@@ -133,6 +147,16 @@ def balance(pcm, query, spans, delivery):
         raise ValueError("発話区間と合成した音声の長さが一致しません")
     if sys.byteorder != "little":
         samples.byteswap()
+    for span in spans:
+        if span.lead:
+            # 助走を前後の弱音ごと消し、/b/ の閉鎖から 20 ms で音量を戻す。
+            ramp = round(.020 * RATE / query["speedScale"])
+            a = span.start - span.lead - 2 * ramp
+            b = span.start + ramp // 2
+            for i in range(ramp):
+                samples[a + i] = round(samples[a + i] * (1 - i / ramp))
+                samples[b + i] = round(samples[b + i] * i / ramp)
+            samples[a + ramp:b] = array("h", [0]) * (b - a - ramp)
     start = 0
     for i, (span, part) in enumerate(zip(spans, delivery, strict=True)):
         last = i == len(spans) - 1

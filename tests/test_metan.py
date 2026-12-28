@@ -1,5 +1,6 @@
 """実エンジンを使わずに、読み分け・間・強調・画面の切り替えを検査する。"""
 
+import json
 import shutil
 import sys
 import tempfile
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import common
 from build import shot_starts
 from common import Phrase, SOURCE, read_script
-from metan import Span, balance, direct, shape
+from metan import HOP, Span, balance, direct, shape
 
 
 class DeliveryTests(unittest.TestCase):
@@ -73,6 +74,12 @@ class DeliveryTests(unittest.TestCase):
             path.write_text(original.replace("\t-\n", "\tcut\n", 1), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "切り替え位置"):
                 read_script(source)
+            path.write_text(original.replace("\t-\n", "\thold\n", 1), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "最後の句"):
+                read_script(source)
+            path.write_text(original.rstrip().removesuffix("\t-") + "\thold\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "同じ章の次の文"):
+                read_script(source)
             with patch.object(common, "VOICE", "pocket"):
                 self.assertTrue(all(not row.delivery and not row.cut_after for row in read_script(source)))
 
@@ -84,6 +91,49 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(shot_starts(row, 170, {}), [0, 56, 113])
         with self.assertRaisesRegex(ValueError, "11-10"):
             shot_starts(row, 170, {"phrases": info["phrases"][:-1]})
+
+    def test_questions_hold_the_answer_until_the_next_line(self):
+        board = json.loads((SOURCE / "storyboard.json").read_text(encoding="utf-8"))
+        for key in ("05-07", "08-01", "11-17", "14-20", "15-01", "16-04"):
+            with self.subTest(key=key):
+                question = self.rows[key]
+                answer = self.rows[f"{question.chapter:02}-{question.number + 1:02}"]
+                self.assertEqual(question.shots, board[key][:-1])
+                self.assertEqual(answer.shots[0], board[key][-1])
+                self.assertEqual(answer.shots.count(board[key][-1]), 1)
+                self.assertEqual(len(answer.shots), len(answer.cut_after) + 1)
+        with patch.object(common, "VOICE", "irodori"):
+            self.assertEqual({row.key: row.shots for row in read_script()}, board)
+
+    def test_bearer_onset_preserves_the_pause_and_removes_the_guide(self):
+        parts = (Phrase("を、", 150, 420, 0, 0), Phrase("ベアラー", 480, 460, 0, 0))
+        row = replace(self.rows["06-30"], delivery=parts)
+        for speed in (.5, 1.0, 1.2, 2.0):
+            with self.subTest(speed=speed):
+                vowel = dict(text="オ", consonant=None, consonant_length=None,
+                             vowel="o", vowel_length=.14, pitch=5.4)
+                first = dict(text="ベ", consonant="b", consonant_length=.055,
+                             vowel="e", vowel_length=.1, pitch=5.6)
+                phrases = [dict(moras=[vowel], pause_mora=dict(vowel_length=.23)),
+                           dict(moras=[first], pause_mora=None)]
+                query = dict(accent_phrases=phrases, prePhonemeLength=.1,
+                             postPhonemeLength=.2, speedScale=speed)
+                spans = direct(query, row)
+                start = spans[1].start
+                guide, spoken = phrases[1]["moras"]
+                self.assertEqual(spoken["consonant"], "b")
+                self.assertGreater(spans[1].lead, 0)
+                self.assertAlmostEqual(phrases[0]["pause_mora"]["vowel_length"]
+                                       + guide["vowel_length"], .38)
+                self.assertEqual(start - spans[0].end, round(.38 * common.RATE / HOP / speed) * HOP)
+                pcm = array("h", [0]) * (spans[-1].end + common.RATE // 2)
+                for span in spans:
+                    duration = span.end - span.start + span.lead
+                    pcm[span.start - span.lead:span.end] = array("h", [1800]) * duration
+                out = array("h", balance(pcm.tobytes(), query, spans, parts))
+                self.assertEqual(len(out), len(pcm))
+                self.assertFalse(any(out[start - spans[1].lead:start]))
+                self.assertGreater(out[start + round(.05 * common.RATE / speed)], 1000)
 
     def test_inner_number_gaps_and_unvoiced_moras(self):
         def group(kana, pitch, last=False):

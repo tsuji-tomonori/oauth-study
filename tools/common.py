@@ -40,19 +40,24 @@ def read_delivery(path):
     """四国めたんの句ごとの演出。文字を省いたり足したりしないよう台本と照合する。"""
     score = {}
     cuts = defaultdict(list)
+    holds = set()
     with path.open(encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f, delimiter="\t"):
             part = Phrase(row["text"], int(row["voice_ms"]), int(row["pause_ms"]),
                           float(row["gain_db"]), float(row["pitch_st"]),
                           "" if row["focus_kana"] == "-" else row["focus_kana"])
-            if not (part.speech and row["cut_after"] in ("-", "cut") and 100 <= part.voice_ms <= 10000 and
+            if not (part.speech and row["cut_after"] in ("-", "cut", "hold") and 100 <= part.voice_ms <= 10000 and
                     0 < part.pause_ms <= 2500 and -6 <= part.gain_db <= 6 and
                     -3 <= part.pitch_st <= 3):
                 raise ValueError(f'{path.name} の数値または本文を確認してください {row["id"]}')
+            if row["id"] in holds:
+                raise ValueError(f'{row["id"]} の hold は最後の句に指定してください')
             score.setdefault(row["id"], []).append(part)
             if row["cut_after"] == "cut":
                 cuts[row["id"]].append(len(score[row["id"]]) - 1)
-    return score, cuts
+            elif row["cut_after"] == "hold":
+                holds.add(row["id"])
+    return score, cuts, holds
 
 
 @dataclass(frozen=True)
@@ -70,7 +75,7 @@ class Line:
 
     @property
     def digest(self):
-        data = ([self.speech, SPEAKER, STYLE, RATE, "metan-v2", self.delivery]
+        data = ([self.speech, SPEAKER, STYLE, RATE, "metan-v3", self.delivery]
                 if VOICE == "metan" else [self.speech, VOICE, RATE, "v2"])
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
@@ -80,7 +85,16 @@ def read_script(source=SOURCE):
     words = json.loads((source / "readings.json").read_text(encoding="utf-8"))
     cuts = {}
     if VOICE == "metan":
-        score, cuts = read_delivery(source / "metan.tsv")
+        score, cuts, holds = read_delivery(source / "metan.tsv")
+        # 問いの最後の図には答えが書かれている。休止が終わり、次の文に入ってから出す。
+        for key in sorted(holds):
+            chapter, number = key.split("-")
+            answer = f"{chapter}-{int(number) + 1:02}"
+            if len(board.get(key, [])) < 2 or not board.get(answer):
+                raise ValueError(f"{key} の hold には複数の図と同じ章の次の文が必要です")
+            reveal = board[key].pop()
+            if reveal != board[answer][0]:
+                board[answer].insert(0, reveal)
         words.update(json.loads((source / "metan-readings.json").read_text(encoding="utf-8")))
         words = {key.replace(" ", ""): value for key, value in words.items()}
     pattern = re.compile("|".join(map(re.escape, sorted(words, key=len, reverse=True))))
