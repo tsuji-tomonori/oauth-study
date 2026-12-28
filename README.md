@@ -18,8 +18,8 @@ GitHub へのログインは不要です。[動画と試聴版の一覧](https:/
 
 | 声 | 約30秒の試聴 | 全16章の動画 |
 | --- | --- | --- |
-| Pocket TTS Japanese CC | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-pocket.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study-pocket.zip) |
-| Irodori-TTS v5 Small MF | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-irodori.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study-irodori.zip) |
+| Pocket TTS Japanese CC | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-pocket.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-study-pocket.zip) |
+| Irodori-TTS v5 Small MF | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-irodori.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-study-irodori.zip) |
 | VOICEVOX:四国めたん（ノーマル） | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-metan.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study.zip) |
 
 [3種類のナレーションで全編を生成](https://github.com/tsuji-tomonori/oauth-study/actions/workflows/voices.yml) を `main` で実行すると、3種類をまとめて公開します。コミットメッセージに `[voice-set]` を含む `main` へのプッシュでも実行できます。別ブランチからは公開しません。各ZIPを別のフォルダに展開してください。従来の `oauth-study.zip` は四国めたん版です。
