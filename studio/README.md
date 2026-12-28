@@ -19,13 +19,20 @@ python studio/verify_strips.py dist/oauth-study-sound.mp4 build/all/timeline.jso
 python studio/verify_motion.py dist/oauth-study-sound.mp4 build/all/timeline.json
 ```
 
+強調字幕を残して声だけの動画も作る場合は、次を実行します。完成した映像をそのままコピーし、`build/all/narration.wav` の音量を約 −18 LUFS に調整して付けます。字幕とチャプターの時刻は共通です。
+
+```sh
+python tools/voice_only.py dist/oauth-study-sound.mp4 build/all dist/oauth-study-voice.mp4
+python tools/check_video.py dist/oauth-study-voice.mp4 build/all
+```
+
 GitHub Actions では既存の検査後にこの処理を実行します。完成版で強調字幕の表示区間、音声の有無、各章の伴奏とナレーションの音量差、チャプター位置を再検査します。台本の改訂時は文 ID、カットの切り替わりと強調語を再確認してください。
 
 ## 調整する場所
 
 - [曲目表](CUE-SHEET.md) の19曲は `cues/` の48 kHzステレオFLACです。第3章は3曲、第6章は2曲を使います。`foley` と `room` は効果音と店内音です。
 - `mix.py` の `CUES` で開始する文の ID、ファイル名、音量補正（dB）を指定します。24 fps の映像1フレームに音声2,000サンプルを割り当て、次の区切りまでに曲の終わりが収まるようテンポを合わせます。ナレーション中と強調する文では伴奏を少し下げます。
-- effects.py の hit が効果音の位置と音量です。複数カットの場面ではフレーム数に合わせて開始時刻を計算します。
+- `effects.py` の `hit` が効果音の位置と音量です。複数カットの場面では `timeline.json` の実際の切り替わりを使います。四国めたん版は [句ごとの設定](../script/metan.tsv) の `cut_after` で図が切り替わる間を選べます。
 - terms.json では本文中の語を文 ID ごとに指定します。titles.py がかぎ括弧、緑色と下線を加えます。通常の字幕とシークバーは保持します。字幕の文字データは元の SRT のままです。
 - verify_strips.py は映像の下端を全フレーム検査し、強調の有無と表示区間を照合します。文言の意味や音の印象は検査対象外です。
 

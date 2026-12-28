@@ -39,6 +39,8 @@ on:
     paths:
       - 'script/storyboard.json'
       - 'script/readings.json'
+      - 'script/metan-readings.json'
+      - 'script/metan.tsv'
       - 'src/**'
       - 'assets/**'
       - 'tools/**'

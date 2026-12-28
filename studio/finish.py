@@ -17,6 +17,7 @@ def timeline(source):
         assert c['start']==cursor
         cursor+=c['frames']
         row=out.setdefault(c['id'],{'text':c['text'],'i':c['start']})
+        row.setdefault('shot_frames', []).append(c['start'] - row['i'])
         row['j']=cursor
         op=c["op"]
         if op[:2]==["acting","sign"]:

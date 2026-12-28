@@ -5,7 +5,11 @@ def add(bed,rows,cues):
     from mix import load,fade,gain
     fx=load(cues,'foley'); room=load(cues,'room')
     def scene(key,offset):return rows[key]['i']*2000+round(offset*SR)
-    def shot(key,num,den):return (rows[key]['j']-rows[key]['i']-3)*num//den/24
+    def shot(key,num,den):
+        row = rows[key]
+        if 'shot_frames' in row:
+            return row['shot_frames'][num] / 24
+        return (row['j']-row['i']-3)*num//den/24
     def lay(start,x):
         dest=bed[start:start+len(x)]
         dest+=x[:len(dest)]

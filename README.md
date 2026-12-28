@@ -1,8 +1,10 @@
 # パン屋で学ぶ OAuth 2.0
 
-[動画と試聴版の一覧](https://github.com/tsuji-tomonori/oauth-study/releases)
+**四国めたん版（全16章・25分59秒）**　[声だけの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228/oauth-study-metan-voice.mp4)　·　[BGM・効果音付きの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228/oauth-study-metan.mp4)　·　[約1分の試聴動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228/oauth-metan-sample.mp4)
 
-GitHub へのログインは不要です。ZIP を展開し、`oauth-study.mp4` を再生してください。リリースページから選ぶ場合は、Assets から聴きたい声の ZIP を選べます。
+読み上げの速さ、間、強弱を句ごとに調整しました。「対になる」は「ついになる」、「送る側」は「おくるがわ」と読みます。両方の全編動画に同じ強調字幕とチャプターが付いています。
+
+GitHub へのログインは不要です。[動画と試聴版の一覧](https://github.com/tsuji-tomonori/oauth-study/releases) の ZIP には、BGM 付きの `oauth-study.mp4` と字幕、章情報、音声検査結果、クレジットが入っています。
 
 家計簿アプリに注文履歴の読み取りを許可すると、パンの追加注文もできるのでしょうか。
 
@@ -112,16 +114,24 @@ python tools/build.py
 
 ## 台本や読み方を調整する
 
-1. [台本](script/narration.txt) の行頭の ID を残して、本文を編集します。ID と章見出しは読み上げません。
-2. 略語や助数詞の読みを [読み替え辞書](script/readings.json) で調整します。長い語を優先し、読み上げにだけ反映します。
-3. `python tools/voicevox.py --dry-run --chapter 9` でエンジンに接続せずに読みを確認します。
-4. `python tools/voicevox.py` を再実行し、`python tools/build.py` で書き出します。
+1. [台本](script/narration.txt) の行頭の ID を残して本文を編集します。ID と章見出しは読み上げません。
+2. [四国めたんの読み上げ設定](script/metan.tsv) で同じ ID の本文を句ごとに分けます。空白を除いてつなげたときに台本と一致するかを検査します。
+3. 略語や助数詞は [共通辞書](script/readings.json) と [四国めたん用の辞書](script/metan-readings.json) で調整します。長い語を優先します。「対になる」のように周囲の語を含めて指定すると「対応」「対象」の読みを保てます。
+4. `python tools/voicevox.py --dry-run --chapter 9` で合成に渡す文字列を確認します。`python tools/voicevox.py` を実行すると、実際の読みを示す `kana` と句の開始・終了サンプル数が `build/voice/*.json` に入ります。`python tools/build.py` で動画を書き出します。
 
-同じ読み・話速・スタイル・エンジンバージョンの音声を再利用します。話速は `--speed 0.95` のように指定できます。VOICEVOX 側の辞書を変更した場合は `--force` で再合成してください。既定の接続先は `http://127.0.0.1:50021` です。別のローカルエンジンには `--url` または `VOICEVOX_URL` で接続できます。指定した接続先に読み上げ用の本文が送られます。
+| `metan.tsv` の列 | 意味 |
+| --- | --- |
+| `voice_ms` | 句を読む長さの目安（ミリ秒）。子音や促音を保ちながら主に有声の母音で調整します。 |
+| `pause_ms` | 次の句までの間（ミリ秒）。文末では映像の余白を含みます。章の切り替わりにはさらに余韻を足します。 |
+| `gain_db`、`pitch_st` | 句の音量補正（dB）と声の高さの補正（半音）。 |
+| `focus_kana` | 強調する語を合成後のモーラの表記で指定します。例えば「認証」は `ニンショオ`。指定しない場合は `-` です。 |
+| `cut_after` | 次の絵に移る句間に `cut` を付けます。1文内をすべて `-` にすると均等に割り振ります。 |
+
+同じ読み・句の設定・話速・スタイル・エンジンバージョンの音声を再利用します。`--speed 1.0` が句ごとに調整した標準の話速です。VOICEVOX 側の辞書を変更した場合は `--force` で再合成してください。既定の接続先は `http://127.0.0.1:50021` です。別のローカルエンジンには `--url` または `VOICEVOX_URL` で接続できます。指定した接続先に読み上げ用の本文が送られます。
 
 ## 図解と作画を調整する
 
-[絵コンテ](script/storyboard.json) のキーは台本の ID と一致します。1文に複数のカットを割り当てると、音声の長さに応じて順番に描画します。文を増減する場合は、章内の ID を台本と絵コンテの両方で連番にします。
+[絵コンテ](script/storyboard.json) のキーは台本の ID と一致します。1文に複数のカットを割り当てると、音声の長さに応じて順番に描画します。文を増減する場合は、台本、絵コンテ、`script/metan.tsv` で章内の ID をそろえます。
 
 | 種類 | 表示するもの |
 | --- | --- |

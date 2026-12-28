@@ -11,7 +11,7 @@ class ValueReadingsTest(unittest.TestCase):
             "03-21": "公開値",
             "04-07": "変わるあたい",
             "04-08": "同じあたい",
-            "04-10": "はちばんのあたい",
+            "04-10": "ハチバンのあたい",
             "15-06": "含まれるあたい",
         }.items():
             with self.subTest(key=key):

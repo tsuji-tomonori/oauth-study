@@ -1,13 +1,15 @@
 """台本と絵コンテの読み込み。Python 標準ライブラリだけを利用する。"""
 
 import argparse
+import csv
 import hashlib
 import json
 import re
 import wave
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 if __package__:
     from .narrators import VOICE, SHORT
@@ -25,6 +27,34 @@ STYLE = "ノーマル"
 CREDIT = SHORT[VOICE]
 
 
+class Phrase(NamedTuple):
+    speech: str
+    voice_ms: int
+    pause_ms: int
+    gain_db: float
+    pitch_st: float
+    focus: str = ""
+
+
+def read_delivery(path):
+    """四国めたんの句ごとの演出。文字を省いたり足したりしないよう台本と照合する。"""
+    score = {}
+    cuts = defaultdict(list)
+    with path.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            part = Phrase(row["text"], int(row["voice_ms"]), int(row["pause_ms"]),
+                          float(row["gain_db"]), float(row["pitch_st"]),
+                          "" if row["focus_kana"] == "-" else row["focus_kana"])
+            if not (part.speech and row["cut_after"] in ("-", "cut") and 100 <= part.voice_ms <= 10000 and
+                    0 < part.pause_ms <= 2500 and -6 <= part.gain_db <= 6 and
+                    -3 <= part.pitch_st <= 3):
+                raise ValueError(f'{path.name} の数値または本文を確認してください {row["id"]}')
+            score.setdefault(row["id"], []).append(part)
+            if row["cut_after"] == "cut":
+                cuts[row["id"]].append(len(score[row["id"]]) - 1)
+    return score, cuts
+
+
 @dataclass(frozen=True)
 class Line:
     key: str
@@ -35,17 +65,30 @@ class Line:
     text: str
     speech: str
     shots: list
+    delivery: tuple[Phrase, ...] = ()
+    cut_after: tuple[int, ...] = ()
 
     @property
     def digest(self):
-        data = [self.speech, SPEAKER, STYLE, RATE] if VOICE == "metan" else [self.speech, VOICE, RATE, "v2"]
+        data = ([self.speech, SPEAKER, STYLE, RATE, "metan-v2", self.delivery]
+                if VOICE == "metan" else [self.speech, VOICE, RATE, "v2"])
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
 def read_script(source=SOURCE):
     board = json.loads((source / "storyboard.json").read_text(encoding="utf-8"))
     words = json.loads((source / "readings.json").read_text(encoding="utf-8"))
+    cuts = {}
+    if VOICE == "metan":
+        score, cuts = read_delivery(source / "metan.tsv")
+        words.update(json.loads((source / "metan-readings.json").read_text(encoding="utf-8")))
+        words = {key.replace(" ", ""): value for key, value in words.items()}
     pattern = re.compile("|".join(map(re.escape, sorted(words, key=len, reverse=True))))
+
+    def pronounce(text):
+        speech = pattern.sub(lambda m: words[m[0]], text)
+        return re.sub(r'[\s「」]', "", speech)
+
     lines, keys = [], set()
     chapter = 0
     number = 0
@@ -65,9 +108,18 @@ def read_script(source=SOURCE):
         if not board.get(key) or not all(isinstance(op, list) and op for op in board[key]):
             raise ValueError(f"{key} の絵コンテを確認してください")
         keys.add(key)
-        speech = pattern.sub(lambda m: words[m[0]], text)
-        speech = re.sub(r'[\s「」]', "", speech)
-        if VOICE != "metan":
+        delivery = ()
+        if VOICE == "metan":
+            parts = score.pop(key, [])
+            if "".join(p.speech for p in parts) != text.replace(" ", ""):
+                raise ValueError(f"{key} の metan.tsv と台本の本文が一致しません")
+            if key in cuts and (len(cuts[key]) + 1 != len(board[key]) or cuts[key][-1] >= len(parts) - 1):
+                raise ValueError(f"{key} の metan.tsv の切り替え位置と絵コンテを確認してください")
+            delivery = tuple(p._replace(speech=pronounce(p.speech)) for p in parts)
+            speech = "".join(p.speech if p.speech.endswith(("。", "、", "？")) else p.speech + "、"
+                             for p in delivery)
+        else:
+            speech = pronounce(text)
             # Separating every digit can merge the adjacent fives or add
             # long pauses. These spellings were auditioned for each voice.
             ed = ("デンシ署名の一例として、エドニーゴーゴーイチキュー"
@@ -77,12 +129,14 @@ def read_script(source=SOURCE):
             speech = speech.replace("いってんさん", "イッテンサン")
             if chapter in (9, 13):
                 speech = speech.replace("印", "しるし")
-        lines.append((key, chapter, title, number, text, speech))
+        lines.append((key, chapter, title, number, text, speech, delivery))
+    if VOICE == "metan" and score:
+        raise ValueError(f"metan.tsv に台本にない ID があります {sorted(score)}")
     if chapter != 16 or not number or keys != set(board):
         raise ValueError(f"台本と全16章の絵コンテが一致しません。差分 {keys ^ set(board)}")
     counts = Counter(row[1] for row in lines)
-    return [Line(key, ch, title, i, counts[ch], text, spoken, board[key])
-            for key, ch, title, i, text, spoken in lines]
+    return [Line(key, ch, title, i, counts[ch], text, spoken, board[key], delivery, tuple(cuts.get(key, ())))
+            for key, ch, title, i, text, spoken, delivery in lines]
 
 
 def selection(parser: argparse.ArgumentParser):
@@ -110,12 +164,14 @@ def read_pcm(source):
         return data
 
 
-def cached_audio(line, build=BUILD, wanted=None):
+def cached_audio(line, build=BUILD, wanted=None, *, metadata=None):
     path = build / "voice" / line.key
     try:
         info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-        if info["digest"] != line.digest or (wanted and info != wanted):
+        if info["digest"] != line.digest or (wanted and any(info.get(k) != v for k, v in wanted.items())):
             return None
+        if metadata is not None:
+            metadata.update(info)
         return read_pcm(path.with_suffix(".wav"))
     except (ValueError, KeyError, TypeError, OSError, EOFError, wave.Error):
         return None

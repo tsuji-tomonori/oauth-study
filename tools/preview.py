@@ -11,6 +11,19 @@ from common import RATE, read_pcm
 from narrators import CREDITS, MODELS
 
 
+def loudness_filter(path):
+    """Use the same two-pass level for the audition and narration-only video."""
+    norm = 'loudnorm=I=-18:TP=-2:LRA=7'
+    probe = subprocess.run([
+        'ffmpeg', '-nostdin', '-hide_banner', '-i', str(path), '-af',
+        norm + ':print_format=json', '-f', 'null', '-'
+    ], check=True, capture_output=True, text=True)
+    stats = json.loads(probe.stderr[probe.stderr.rindex('{'):probe.stderr.rindex('}') + 1])
+    params = ''.join(f':measured_{k}=' + stats['input_' + k.lower()]
+                     for k in ['I', 'LRA', 'TP', 'thresh'])
+    return norm + params + ':offset=' + stats['target_offset'] + ':linear=true'
+
+
 def preview(model, source, dest):
     dest.mkdir(parents=True,exist_ok=True)
     output = dest / f'oauth-{model}.mp3'
@@ -23,11 +36,7 @@ def preview(model, source, dest):
                     out.writeframes(bytes(2*(7200 if i == 2 else 3000)))
                 out.writeframes(read_pcm(source/(key+'.wav')))
         base = ['ffmpeg','-nostdin','-y','-hide_banner','-i',str(path),'-af']
-        norm = 'loudnorm=I=-18:TP=-2:LRA=7'
-        probe = subprocess.run(base+[norm+':print_format=json','-f','null','-'],check=True,capture_output=True,text=True)
-        stats = json.loads(probe.stderr[probe.stderr.rindex('{'):probe.stderr.rindex('}')+1])
-        params = ''.join(f':measured_{k}='+stats['input_'+k.lower()] for k in ['I','LRA','TP','thresh'])
-        af = norm+params+':offset='+stats['target_offset']+':linear=true'
+        af = loudness_filter(path)
         subprocess.run(base+[af,'-loglevel','error','-ar','48000','-ac','1','-b:a','128k',
                        '-metadata','title=パン屋で学ぶ OAuth 2.0 ・ '+model,
                        '-metadata','artist='+CREDITS[model].split(' · ')[0],

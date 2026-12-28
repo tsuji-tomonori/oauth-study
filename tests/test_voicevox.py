@@ -46,12 +46,19 @@ class Handler(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(length)) if length else None
         self.server.requests.append((parts.path, params, data))
         if parts.path == "/audio_query":
-            self.send({"accent_phrases": [], "speedScale": 1.0})
+            def mora(text):
+                return dict(text=text, consonant_length=.04, vowel_length=.08, pitch=5.5)
+
+            self.send({"kana": "コノタメニツカウシクミガ、ピクシイデス", "accent_phrases": [
+                dict(moras=[mora(c) for c in "コノタメニツカウシクミガ"],
+                     pause_mora=dict(consonant_length=None, vowel_length=.45)),
+                dict(moras=[mora(c) for c in "ピクシイデス"], pause_mora=None),
+            ], "speedScale": 1.0})
         elif parts.path == "/synthesis":
             audio = io.BytesIO()
             with wave.open(audio, "wb") as f:
                 f.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-                f.writeframes(bytes(2 * 12_089))
+                f.writeframes(b"\x00\x06\x00\xfa" * 42_000)
             self.send(audio.getvalue())
         else:
             self.send_error(404)
@@ -83,13 +90,26 @@ class VoiceTests(unittest.TestCase):
             self.assertEqual(calls[1][2]["speedScale"], 0.98)
             self.assertEqual(calls[1][2]["outputSamplingRate"], RATE)
             self.assertFalse(calls[1][2]["outputStereo"])
-            self.assertIn("accent_phrases", calls[1][2])
-            self.assertEqual(len(cached_audio(row, path)), 12_089 * 2)
+            first, last = calls[1][2]["accent_phrases"]
+            self.assertAlmostEqual(first["pause_mora"]["vowel_length"],
+                                   (row.delivery[0].pause_ms - 40) / 1000)
+            self.assertGreater(last["moras"][0]["pitch"], last["moras"][-1]["pitch"])
+            info = {}
+            self.assertEqual(len(cached_audio(row, path, metadata=info)), 84_000 * 2)
+            self.assertEqual(len(info["phrases"]), len(row.delivery))
+            self.assertLess(info["phrases"][0][1], info["phrases"][1][0])
+            self.assertIn("ピクシイ", info["kana"])
             self.assertFalse(engine.generate(row, speed=0.98, build=path))
             self.assertEqual(len(calls), 2)
+            # 音声だけが残っていても図を切り替える時刻がなければ再生成する。
+            del info["phrases"]
+            (path / "voice" / (row.key + ".json")).write_text(json.dumps(info), encoding="utf-8")
+            self.assertTrue(engine.generate(row, speed=0.98, build=path))
             self.assertTrue(engine.generate(row, speed=1.0, build=path))
             self.assertTrue(engine.generate(row, force=True, build=path))
             self.assertIsNone(cached_audio(replace(row, speech="変更後"), path))
+            revised = row.delivery[0]._replace(pause_ms=600)
+            self.assertIsNone(cached_audio(replace(row, delivery=(revised, *row.delivery[1:])), path))
             (path / "voice" / (row.key + ".wav")).write_bytes(b"broken")
             self.assertTrue(engine.generate(row, build=path))
 

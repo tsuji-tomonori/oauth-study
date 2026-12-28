@@ -18,6 +18,26 @@ def timestamp(frame):
     return f"{hours:02}:{minutes:02}:{ms // 1000:02},{ms % 1000:03}"
 
 
+def shot_starts(row, active, metadata):
+    """指定した句間に次の図を出す。長い間では直前の図を読む時間を残す。"""
+    n = len(row.shots)
+    if not row.cut_after or not metadata:
+        return [active * j // n for j in range(n)]
+    phrases = metadata.get("phrases", [])
+    if len(phrases) != len(row.delivery):
+        raise ValueError(f"{row.key} の句の時刻がありません。音声を再合成してください")
+    starts = [0]
+    for i in row.cut_after:
+        left, right = phrases[i][1], phrases[i + 1][0]
+        if not 0 < left < right < active * SAMPLES_PER_FRAME:
+            raise ValueError(f"{row.key} の句間の時刻が不正です")
+        at = right - min((right - left) // 2, RATE // 5)
+        # 倍速でも各カットを最低 12 フレーム確保する。
+        frame = round(at / SAMPLES_PER_FRAME)
+        starts.append(min(active - (n - len(starts)) * 12, max(starts[-1] + 12, frame)))
+    return starts
+
+
 def plan(lines, out, *, preview=False, build=BUILD):
     out.mkdir(parents=True, exist_ok=True)
     cuts, subtitles, chapters = [], [], []
@@ -34,10 +54,11 @@ def plan(lines, out, *, preview=False, build=BUILD):
                 chapters.append({"title": row.title, "start": pos})
             last = i == len(lines) - 1
             boundary = last or row.chapter != lines[i + 1].chapter
+            info = {}
             if preview:
                 spoken = max(72, len(row.text) * 4)
             else:
-                pcm = cached_audio(row, build)
+                pcm = cached_audio(row, build, metadata=info) if row.cut_after else cached_audio(row, build)
                 if pcm is None:
                     raise ValueError(f"{row.key} の音声が未生成、変更済み、または不正です。"
                                      "python tools/voicevox.py を実行してください")
@@ -50,9 +71,8 @@ def plan(lines, out, *, preview=False, build=BUILD):
             if wav:
                 wav.writeframesraw(pcm)
                 wav.writeframesraw(bytes(2 * (frames * SAMPLES_PER_FRAME - samples)))
-            for j, op in enumerate(row.shots):
-                start = active * j // n
-                end = active * (j + 1) // n if j + 1 < n else frames
+            starts = shot_starts(row, active, info)
+            for start, end, op in zip(starts, starts[1:] + [frames], row.shots, strict=True):
                 cuts.append(dict(id=row.key, chapter=row.chapter, title=row.title,
                                  number=row.number, count=row.count, text=row.text,
                                  start=pos + start, frames=end - start, op=op,
