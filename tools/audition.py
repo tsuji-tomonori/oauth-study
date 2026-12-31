@@ -10,7 +10,7 @@ import wave
 from common import BUILD, RATE, read_script
 from narrators import MODELS, VOICE
 
-SAMPLE = ('07-09', '07-10', '08-01', '08-02', '08-09', '08-10')
+SAMPLE = ('07-01', '07-05', '08-01', '08-02', '08-09', '08-10')
 
 
 def pocket():

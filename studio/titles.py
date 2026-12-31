@@ -6,7 +6,7 @@ HERE=Path(__file__).resolve().parent
 FACE=os.environ.get("OAUTH_BOLD_FONT","/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc")
 TERMS=json.loads((HERE/'terms.json').read_text('utf-8'))
 # Text on either side of the preferred break is kept intact.
-AFTER={'03-24':'ブラウザは','05-04':'依頼する窓口を、','06-29':'権限を渡す枠組みが','10-05':'まとめる方法が、','10-12':'照らし合わせる方法が、','11-04':'連携する仕組みを、','15-05':'書かれた','16-05':'できません」。','15-06':'計算し、','11-06':'受け渡しを定めた仕組みが'}
+AFTER={'04-01':'ブラウザは','05-04':'依頼する窓口を、','06-29':'権限を渡す枠組みが','10-05':'まとめる方法が、','10-12':'照らし合わせる方法が、','11-04':'連携する仕組みを、','15-03':'書かれた','16-05':'できません」。','15-04':'計算し、','11-06':'受け渡しを定めた仕組みが'}
 def layout(key,text):
     for word in TERMS[key]:
         if text.count(word)!=1: raise ValueError((key,word,text))

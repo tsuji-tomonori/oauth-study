@@ -51,7 +51,7 @@ class StudyTests(unittest.TestCase):
                         self.assertRegex(key, r"^[a-z]+[0-3]$")
                         used.add(key[:-1])
         # 旧原画も比較用に保持する。
-        used.update({"mix", "sign"})
+        used.update({"mix", "sign", "paints", "river", "handseal", "swap", "twoback", "check"})
         self.assertEqual(used, {p.stem for p in (ROOT / "assets").glob("*.webp")})
         for name in used:
             with (ROOT / "assets" / (name + ".webp")).open("rb") as f:
@@ -67,7 +67,6 @@ class StudyTests(unittest.TestCase):
         for line, role, count in [
             ("06-06", "orders", 36), ("06-08", "inventory", 8),
             ("06-22", "orders", 36), ("06-25", "inventory", 8),
-            ("07-08", "orders", 36),
         ]:
             row = by_id[line]
             self.assertIn(f"{count}斤", row.text)
@@ -78,11 +77,10 @@ class StudyTests(unittest.TestCase):
         for issue, present, role, label in [
             ("06-16", "06-22", "orders", "注文用の利用券"),
             ("06-24", "06-25", "inventory", "在庫用の利用券"),
-            ("07-06", "07-07", "orders", "注文用の利用券"),
         ]:
             grant = next(op for op in by_id[issue].shots if op[:3] == ["counter", "authorization", "issue"])
             self.assertEqual(grant[3:5], ["pass", label])
-            self.assertEqual(by_id[present].shots[0][:5], ["counter", role, "present", "pass", label])
+            self.assertEqual(next(op[:5] for op in by_id[present].shots if op[0] == "counter"), ["counter", role, "present", "pass", label])
         self.assertEqual(self.counters["authorization"]["apply"], ["robot0"])
         self.assertEqual(self.counters["orders"]["present"], ["workbot3"])
         self.assertEqual(self.counters["inventory"]["present"], ["slip3"])

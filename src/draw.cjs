@@ -107,6 +107,7 @@ function tx(s, x, y, size, color = ink, maxWidth = 1100, weight = 'bold',
 
 function icon(id,x,y,w) {
   if (!id)return;
+  if (['pair','hash','refund','stockTicket','orderTicket'].includes(id)) return symbol(id,x,y,w)
   if (id.startsWith('#')) {tx(id.slice(1),x,y,min(78,w*.39),ink,w*1.16);return}
   let [a,X,Y,A,B]=icons[id]||[]
   if (!a)throw Error('missing icon '+id)
@@ -295,12 +296,21 @@ function displayPhone(n,what='consent') {
     txt('お店の購入履歴を',cx,317,27,ink,266);
     txt('取り込む',cx,365,30,ink,247)
     button('パン屋さんと連携',465)
+  } else if (what==='unsafe') {
+    title('家計簿アプリ','book')
+    txt('パン屋のパスワード',cx,307,25,berry,267)
+    txt('● ● ● ● ● ●',cx,368,23,ink,260)
+    button('アプリに送信',461,berry)
+    R(852,216,372,173,26,'#fff8f2',berry)
+    txt('×　危険な例',1038,266,31,berry)
+    txt('アプリに渡ってしまう',1038,331,28,ink)
   } else if (what==='signin'||what==='signed') {
     title('パン屋さん')
     txt('アリス',cx,316,32,ink,257)
     if (what==='signin') {
       txt('● ● ● ● ● ●',cx,374,23,navy,258);
       button('ログイン',468)
+      txt('bakery.example',cx,536,23,leaf)
     } else {uiCheck(cx,394,31);txt('ログインしました',cx,474,26,leaf,273)}
   } else if (what==='limited') {
     title('家計簿アプリ','book')
@@ -463,18 +473,115 @@ function paintDiagram(phase,k) {
 }
 
 function booking() {
-  page('同じ会員番号で、二つの注文');
-  const orders = [['alice', 1], ['sly', 20]];
-  orders.forEach(([id,n],j)=>{
-    let y=270+j*164
-    icon(id,177,y,143)
-    txt(j?'別の人':'アリスさん',340,y,31,j?berry:ink,171)
-    txt('会員番号 17',584,y,32,navy,193)
-    arr(723,y,825,j?berry:leaf)
-    icon('pan',934,y,124)
-    txt(n+' 斤',1101,y,45,j?berry:leaf,148)
+  laptop('desk1','ボブさんの画面　／　予約一覧','本日の注文',
+    '会員番号 17　　 食パン　 1 斤|会員番号 17　　 食パン　20 斤','本人の注文はどちら？')
+}
+
+function symbol(id,x,y,w) {
+  c.save()
+  c.translate(x,y)
+  c.scale(w/180,w/180)
+  if(id==='refund') {
+    O(0,-8,54,'#ffeab4','#bb813b',5)
+    txt('￥',0,-8,60,nut)
+    arr(64,65,-64,nut)
+  } else if(id==='pair') {
+    for (const dir of [-1,1]) {
+      R(dir*39-34,-49,68,98,12,'#eee6fb',lilac,4)
+      L(dir*20,-16,dir*57,-16,lilac,6)
+      L(dir*20,14,dir*57,14,lilac,6)
+    }
+    O(0,0,19,'#fffdf4',lilac,4)
+  } else if(id==='hash') {
+    R(-80,-40,160,80,16,'#e2edfc',navy,4)
+    txt('7F2…',0,0,44,navy)
+  } else {
+    const stock=id==='stockTicket', col=stock?leaf:nut
+    R(-84,-49,168,98,14,stock?'#dff3eb':'#ffeed5',col,4)
+    for(let i=-30;i<=30;i+=15)L(40,i,40,i+5,col,3)
+    if(stock) {
+      R(-53,-20,67,52,4,'#fbf5df',col,4)
+      R(-58,-32,77,17,4,'#fbf5df',col,4)
+      L(-31,0,-8,0,col,5)
+    } else icon('pan',-21,0,89)
+  }
+  c.restore()
+}
+
+function destination(stock) {
+  page('在庫の窓口に、どちらの券を出す？')
+  icon('bot',175,321,178)
+  txt('集計ロボ',175,445,29)
+  arr(290,318,403)
+  arr(752,318,880)
+  icon(stock?'stockTicket':'orderTicket',578,312,235)
+  txt(stock?'在庫用の券':'注文用の券',578,445,31,stock?leaf:nut)
+  icon('stockTicket',1040,286,157)
+  txt('在庫の窓口',1040,394,31,leaf)
+  txt(stock?'○　利用できる':'×　利用できない',1040,449,32,stock?leaf:berry)
+  note(stock?'券の宛先と窓口が一致':'!注文用の券は、在庫の窓口では使えない')
+}
+
+function rules(){
+  page('有効な券を持つボブさんが注文を見るとき')
+  const cols=[236,486,726,998]
+  const rows=[['時刻','注文の店舗','結果','判断の理由'],
+    ['午前 10 時','一号店','○　許可','全条件を満たす'],
+    ['午前 10 時','二号店','×　拒否','担当店舗が違う'],
+    ['午後 7 時','一号店','×　拒否','勤務時間外']]
+  rows.forEach((r,i)=>{
+    const y=209+i*79
+    R(92,y-33,1096,66,14,i===0?navy:i===1?'#e1f1eb':'#fcf1eb')
+    r.forEach((s,j)=>txt(s,cols[j],y,29,i===0?'white':j>1?(i===1?leaf:berry):ink,288))
   })
-  note('!番号だけでは、誰が注文したか分からない')
+  note('担当は一号店　／　勤務時間は午前 9 時から午後 6 時まで')
+}
+
+function keys(step){
+  const app=step===4, key=app?'A':'B'
+  page(app?'家計簿アプリの証明を確認':'拾った人が作った証明を確認')
+  icon(app?'app':'sly',206,289,168)
+  txt(app?'家計簿アプリ':'拾った人',206,400,29)
+  txt('署名に使った鍵 '+key,206,446,27,navy)
+  function row(y,label,detail,result,color) {
+    R(365,y-61,834,122,22,'#f7f5ef','#e7e2d9',2)
+    txt(label,545,y,29,ink,315)
+    txt(detail,857,y,28,navy,284)
+    O(1121,y,37,color)
+    txt(result,1121,y,47,'white')
+  }
+  row(257,'① 署名の検証','公開鍵 '+key+' で確認','○',leaf)
+  if(step>=2)row(405,'② 鍵の照合','券は A　証明は '+key,app?'○':step===2?'？':'×',app?leaf:step===2?navy:berry)
+  note(['','署名自体は正しい','券と証明の公開鍵は同じ？','!鍵が一致しないため、注文 API は利用を拒否','鍵が一致したので、次の確認へ'][step])
+}
+
+function compareHash(){
+  page('注文 API で、二つの印を比べる')
+  for(const [i,s] of ['受け取った利用券','署名付きの証明'].entries()){
+    const y=254+i*158
+    icon(i?'seal':'pass',141,y,120)
+    txt(s,341,y,29,ink,250)
+    arr(480,y,740)
+    txt(i?'取り出す':'計算する',610,y-34,28,leaf)
+    icon('hash',862,y,187)
+  }
+  L(981,254,1009,254,navy);L(1009,254,1009,412,navy);L(981,412,1009,412,navy)
+  txt('○ 一致',1110,333,34,leaf)
+  note('利用券から計算した値と、証明に書かれた値を照合する')
+}
+
+function ending(){
+  page('アリスさんが許可したのは、履歴の読み取り')
+  icon('app',187,306,182);txt('家計簿アプリ',187,439,30)
+  icon('pass',392,263,121);arr(304,323,483);txt('閲覧用の券',391,374,26,leaf)
+  icon('api',604,306,177);txt('注文 API が判断',604,439,30)
+  for(const [i,label] of ['○　履歴を読む','×　追加で注文する'].entries()){
+    const y=258+144*i, co=i?berry:leaf
+    L(707,323,752,323,co);L(752,323,752,y,co);arr(752,y,818,co)
+    R(840,y-50,363,100,20,i?'#fbe5df':'#e1f1eb')
+    txt(label,1021,y,32,co)
+  }
+  note('パン屋のパスワードはアプリに渡さない')
 }
 // 歩数は署名を説明するための小さな例。暗号処理は行わない。
 
@@ -627,7 +734,9 @@ function counter(role, stage, symbol, value, detail) {
   const [a, b] = returning ? [mid + 55, mid - 55] : [mid - 55, mid + 55];
   arr(a, 237, b, color);
   movingArrow(a, b, 237, color);
-  icon(symbol, mid, 342, 138);
+  const badge = value.includes('在庫用') ? 'stockTicket' : 'orderTicket';
+  if (symbol==='pass') icon(badge, mid, 335, 178);
+  else icon(symbol, mid, 342, 138);
   tx(value, mid, 446, 39, color, 398);
   R(mid - 201, 488, 402, 56, 18, light);
   tx(detail, mid, 517, 25, color, 382);
@@ -635,7 +744,7 @@ function counter(role, stage, symbol, value, detail) {
 
 
 const draw = {
-  counterPair, counter,
+  counterPair, counter, destination, rules, keys, compareHash, ending,
   panel, acting, detail, strip, dip, flow, twin, folio, booking,
   paintDiagram, stepDiagram, displayPhone, laptop
 };

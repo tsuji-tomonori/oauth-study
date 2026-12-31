@@ -58,10 +58,6 @@ class TechnicalReadingsTests(unittest.TestCase):
         for voice in MODELS:
             with patch.object(common, 'VOICE', voice):
                 lines = {x.key: x for x in common.read_script()}
-                self.assertIn('Ed25519', lines['14-02'].text)
-                if voice == 'metan':
-                    self.assertIn('に、ご、ご、いち、きゅう', lines['14-02'].speech)
-                    continue
                 self.assertIn('エスニーゴーロク', lines['09-06'].speech)
                 self.assertIn('しるし', lines['09-06'].speech)
-                self.assertIn('ゴーゴー' if voice=='pocket' else 'ごーごー', lines['14-02'].speech)
+                self.assertIn('エイチティーティーピーエス', lines['04-05'].speech)

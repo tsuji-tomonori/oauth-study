@@ -24,13 +24,8 @@ class DeliveryTests(unittest.TestCase):
 
     def test_readings_in_context(self):
         for key, fragment in {
-            "03-06": "ついになる秘密鍵",
-            "03-13": "オレンジいろ",
-            "03-18": "きいろと、赤と、青が",
-            "04-05": "送るガワと受け取るガワが",
-            "04-06": "次はナナバン",
-            "04-09": "ハチバンです。",
-            "04-10": "受け取るガワは、ハチバンのあたい",
+            "04-03": "ティーエルエス",
+            "04-05": "エイチティーティーピーエス",
             "06-01": "利用するガワを",
             "06-06": "予約はサンジュウロッキン",
             "06-17": "じゅっぷんかん",
@@ -38,9 +33,6 @@ class DeliveryTests(unittest.TestCase):
             "09-06": "エスニーゴーロク",
             "09-17": "横取りに対して",
             "13-09": "受け取るガワは、対応する",
-            "14-05": "数をゴーとします。",
-            "14-13": "受け取ったガワは",
-            "14-20": "署名の対象",
         }.items():
             with self.subTest(key=key):
                 self.assertIn(fragment, self.rows[key].speech)
@@ -49,7 +41,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(row.speech.count("しるし"), row.text.count("印"), row.key)
 
     def test_breaths_and_contrasts(self):
-        self.assertEqual(len(self.rows), 250)
+        self.assertEqual(len(self.rows), 189)
         self.assertIn("買い物を、自動で", self.rows["01-01"].speech)
         self.assertNotIn("買い物を、", self.rows["01-01"].text)
         self.assertGreater(self.rows["01-04"].delivery[-1].pause_ms,
@@ -94,7 +86,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_questions_hold_the_answer_until_the_next_line(self):
         board = json.loads((SOURCE / "storyboard.json").read_text(encoding="utf-8"))
-        for key in ("05-07", "08-01", "11-17", "14-20", "15-01", "16-04"):
+        for key in ("05-07", "08-01", "11-17", "14-01", "16-04"):
             with self.subTest(key=key):
                 question = self.rows[key]
                 answer = self.rows[f"{question.chapter:02}-{question.number + 1:02}"]

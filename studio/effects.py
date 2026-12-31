@@ -30,10 +30,9 @@ def add(bed,rows,cues):
     hit('02-01','bell',.18,-27)
     hit('06-16','slip',.84,-22)
     if '06-24' in rows:hit('06-24','slip',shot('06-24',1,2)+.84,-24)
-    if '07-06' in rows:hit('07-06','slip',shot('07-06',1,2)+.84,-25)
     hit('08-09','slip',1.21,-26)
     if '09-14' in rows:hit('09-14','stamp',shot('09-14',1,2)+.32,-23)
-    for key,level in [('13-12',-22),('15-10',-25)]:
+    for key,level in [('13-12',-22),('15-07',-25)]:
         if key in rows and 'stamp_frame' in rows[key]:
             hit(key,'stamp',rows[key]['stamp_frame']/24,level)
     # Legacy timing map (pre-ver1) does not have per-shot markers.

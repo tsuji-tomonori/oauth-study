@@ -14,8 +14,6 @@ CUES = {
     "01-01": ("c01", 1.2),
     "02-01": ("c02", .1),
     "03-01": ("c03a", .2),
-    "03-11": ("c03b", -.3),
-    "03-21": ("c03c", .1),
     "04-01": ("c04", -.6),
     "05-01": ("c05", .3),
     "06-01": ("c06a", .1),
@@ -60,8 +58,8 @@ def retime(x, length):
         raise ValueError("音源と再生区間には正の長さが必要です")
     if len(x) == length:
         return x
-    # For a short --limit preview, play only the opening of the cue.
-    if length < 14 * SR and len(x) > 3 * length:
+    # Use the opening with the normal exit fade when a shortened scene would rush the music.
+    if len(x) > 3 * length or (len(x) > 20 * SR and len(x) > 1.45 * length):
         return x[:length]
     # Small frame-rounding differences only affect the reverb tail.
     if abs(len(x) - length) > SPF:
