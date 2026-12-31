@@ -1,10 +1,8 @@
 # パン屋で学ぶ OAuth 2.0
 
-**四国めたん版（全16章・25分59秒）**　[声だけの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228-2/oauth-study-metan-voice.mp4)　·　[BGM・効果音付きの動画](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228-2/oauth-study-metan.mp4)　·　[試聴動画（1分11秒）](https://github.com/tsuji-tomonori/oauth-study/releases/download/metan-20261228-2/oauth-metan-sample.mp4)
+**[本編をダウンロード（ZIP）](https://github.com/tsuji-tomonori/oauth-study/releases/download/video-17-1/oauth-study.zip)**　·　[リリース情報](https://github.com/tsuji-tomonori/oauth-study/releases/tag/video-17-1)
 
-読み上げの速さ、間、強弱を句ごとに調整しました。試聴動画では22秒から「対になる（ついになる）」、28秒から「送る側（おくるがわ）」「受け取る側（うけとるがわ）」、57秒から最後の問いと答えを確認できます。全編の2本には同じ強調字幕とチャプターが付いています。
-
-GitHub へのログインは不要です。[動画と試聴版の一覧](https://github.com/tsuji-tomonori/oauth-study/releases) の ZIP には、BGM 付きの `oauth-study.mp4` と字幕、章情報、音声検査結果、クレジットが入っています。
+四国めたんのナレーション、BGM、効果音、強調字幕付き。全16章、19分34秒です。ZIPを展開して `oauth-study.mp4` を再生してください。字幕（SRT）、章情報、音声検査結果とクレジットも同梱しています。
 
 家計簿アプリに注文履歴の読み取りを許可すると、パンの追加注文もできるのでしょうか。
 
@@ -12,15 +10,15 @@ GitHub へのログインは不要です。[動画と試聴版の一覧](https:/
 
 [台本を読む](script/narration.txt)　·　[絵コンテを見る](script/storyboard.json)　·　[音声を作る](tools/voicevox.py)　·　[動画を作る](tools/build.py)
 
-## 同じ場面を3種類の声で聴き比べる
+## 以前の版で3種類の声を聴き比べる
 
-下の試聴版では、第7章と第8章から6文を抜き出しました。BGMと効果音を外し、音量を約−18 LUFSにそろえています。動画では話す速さに合わせて字幕、作画、BGM、効果音を個別に同期します。
+以下の音源と動画は改訂前のものです。試聴版では、第7章と第8章から6文を抜き出しました。BGMと効果音を外し、音量を約−18 LUFSにそろえています。動画では話す速さに合わせて字幕、作画、BGM、効果音を個別に同期します。
 
 | 声 | 約30秒の試聴 | 全16章の動画 |
 | --- | --- | --- |
 | Pocket TTS Japanese CC | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-pocket.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-study-pocket.zip) |
 | Irodori-TTS v5 Small MF | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-irodori.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-study-irodori.zip) |
-| VOICEVOX:四国めたん（ノーマル） | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-metan.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/latest/download/oauth-study.zip) |
+| VOICEVOX:四国めたん（ノーマル） | [MP3](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-metan.mp3) | [ZIP](https://github.com/tsuji-tomonori/oauth-study/releases/download/voices-52132659577-1/oauth-study.zip) |
 
 [3種類のナレーションで全編を生成](https://github.com/tsuji-tomonori/oauth-study/actions/workflows/voices.yml) を `main` で実行すると、3種類をまとめて公開します。コミットメッセージに `[voice-set]` を含む `main` へのプッシュでも実行できます。別ブランチからは公開しません。各ZIPを別のフォルダに展開してください。従来の `oauth-study.zip` は四国めたん版です。
 
@@ -50,7 +48,7 @@ PC に制作環境を用意しなくても、GitHub 上で四国めたんのナ�
 
 [音と字幕の編集手順](studio/README.md)　·　[章ごとの演出](studio/CUE-SHEET.md)
 
-全16章に、パン屋のワルツ、夜の集計ロボのマリンバ、二つの印を照合するピアノとヴィブラフォンなど、OpenAI Sound で制作した19曲を配置しています。[曲目表](studio/CUE-SHEET.md) で3話者それぞれの開始時刻を確認できます。
+全16章に、パン屋のワルツ、夜の集計ロボのマリンバ、二つの印を照合するピアノとヴィブラフォンなど、OpenAI Sound で制作した17曲を配置しています。[曲目表](studio/CUE-SHEET.md) で本編の開始時刻を確認できます。
 
 GitHub Actions はナレーションの実測時間に合わせて、曲の音程を保ちながらテンポを調整します。発券音や許可画面のタップ音も映像に合わせます。用語を定義する文では伴奏を下げ、かぎ括弧・緑色・下線を加えます。字幕の強調は映像に焼き込み、SRT は検索しやすい元の文のままです。
 
@@ -66,7 +64,7 @@ python studio/verify_motion.py dist/oauth-study-sound.mp4 build/all/timeline.jso
 
 ### 手元の動きと寄りのカット
 
-第3章では色を混ぜた後にグラスを交換します。第11章では書類の受け渡しに合わせて手元に寄ります。`detail` はこの2枚を収めた `details.webp` の上下を使います。第13・15章の押印は予備動作から接地、持ち上げまで、第16章の指は接近からタップ、離れるまでを24 fpsで描画します。接触音を調整するときは [効果音の配置](studio/effects.py) も確認してください。
+第11章では書類の受け渡しに合わせて手元に寄ります。`detail` は書類の絵を収めた `details.webp` を使います。第13・15章の押印は予備動作から接地、持ち上げまで、第16章の指は接近からタップ、離れるまでを24 fpsで描画します。接触音を調整するときは [効果音の配置](studio/effects.py) も確認してください。
 
 ## ローカルで冒頭だけ試す
 
@@ -142,13 +140,14 @@ python tools/build.py
 | `folio`、`twin` | 作画と説明、または2枚の作画 |
 | `displayPhone`、`laptop` | 端末上の許可画面、注文情報や判定結果 |
 | `counterPair`、`counter` | 注文・在庫の窓口を並べた画面と、窓口ごとの申請・発券・提示・応答 |
-| `booking`、`paintDiagram`、`stepDiagram` | 会員番号の例、絵の具による鍵共有、歩数による署名の説明 |
+| `booking`、`destination`、`rules` | 注文の一覧、券と窓口の対応、店舗と時間で変わる閲覧の可否 |
+| `keys`、`compareHash`、`ending` | 署名と鍵の確認、利用券の照合、注文 API の判断 |
 
 [作画素材](assets/) は静止画の WebP です。作画シートは左上、右上、左下、右下の順に 0〜3 を割り当てています。例えば `shop0` は `shop.webp` の左上です。未使用のコマは透明です。アイコンは `cast`、`tokens`、`links` の3シートにまとめています。描画と字幕の配置は [draw.cjs](src/draw.cjs)、書き出しは [render.cjs](src/render.cjs) が担当します。
 
 ### 窓口と作画の対応
 
-第6章では、同じシークレットを直接渡す場合と、認可サーバーから受け取った券を提示する場合を比較します。第7章では予約を集計する手順を通して確認できます。各カットで使う作画は [窓口ごとの設定](src/counters.json) で指定します。
+第6章では、同じシークレットを直接渡す場合と、認可サーバーから受け取った券を提示する場合を比較します。第7章では集計ロボが希望するスコープと、実際に許可される権限を比べます。各カットで使う作画は [窓口ごとの設定](src/counters.json) で指定します。
 
 | 場所 | 見分け方 | ロボが受け取るもの |
 | --- | --- | --- |
@@ -174,20 +173,20 @@ python tools/build.py --preview --chapter 9
 
 ## 章構成
 
-| 章 | 勉強会で扱う問い |
-| --- | --- |
-| 01〜02 | 会員番号で注文した人を特定できるか |
-| 03〜04 | TLS は通信内容と再送をどう扱うか |
-| 05〜07 | 集計ロボにどの権限を与えるか。OAuth 2.0 と Client Credentials |
-| 08〜09 | 家計簿アプリに履歴の読み取りを委任するには。認可コードと PKCE |
-| 10〜12 | 店長が他店の注文を読めるか。RBAC、ABAC、OIDC、SAML |
-| 13〜15 | トークンと署名をどう確認するか。DPoP と Ed25519 |
-| 16 | 読み取りを許したアプリから追加注文できるか |
+| 章 | 本編の開始時刻 | 勉強会で扱う問い |
+| --- | ---: | --- |
+| 01〜02 | 00:00 | 会員番号で注文した人を特定できるか |
+| 03〜04 | 01:29 | HTTPS で保護した情報を誰が読めるか |
+| 05〜07 | 02:42 | 集計ロボにどの権限を与えるか。OAuth 2.0 と Client Credentials |
+| 08〜09 | 07:53 | 家計簿アプリに履歴の読み取りを委任するには。認可コードと PKCE |
+| 10〜12 | 10:57 | 店長が他店の注文を読めるか。RBAC、ABAC、OIDC、SAML |
+| 13〜15 | 16:13 | コピーされた券の利用をどう防ぐか。DPoP の署名と鍵の照合 |
+| 16 | 18:57 | 読み取りを許したアプリから追加注文できるか |
 
-絵の具と歩数は概念を説明するためのたとえです。実際のプロトコルや暗号処理は以下の仕様を参照してください。
+関連仕様を以下にまとめます。
 
 - [OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749.html)、[Bearer](https://www.rfc-editor.org/rfc/rfc6750.html)、[PKCE](https://www.rfc-editor.org/rfc/rfc7636.html)、[OAuth 2.0 Security BCP](https://www.rfc-editor.org/rfc/rfc9700.html)
-- [TLS 1.3](https://www.rfc-editor.org/rfc/rfc9846.html)、[DPoP](https://www.rfc-editor.org/rfc/rfc9449.html)、[EdDSA](https://www.rfc-editor.org/rfc/rfc8032.html)
+- [TLS 1.3](https://www.rfc-editor.org/rfc/rfc9846.html)、[DPoP](https://www.rfc-editor.org/rfc/rfc9449.html)
 - [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html)、[SAML 2.0 Core](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)
 
 ## 音声クレジット
